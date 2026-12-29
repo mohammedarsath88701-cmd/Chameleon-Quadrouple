@@ -246,9 +246,9 @@
   ];
   const LEVEL3_OBSTACLES = [
     { x: 215, y: GROUND_Y - 42, w: 46, h: 42 },
-    { x: 365, y: GROUND_Y - 50, w: 52, h: 50 },
-    { x: 520, y: GROUND_Y - 46, w: 50, h: 46 },
-    { x: 675, y: GROUND_Y - 52, w: 52, h: 52 },
+    { x: 365, y: GROUND_Y - 50, w: 52, h: 50, baseX: 365, moveX: 36, speed: 2.3, phase: 0 },
+    { x: 520, y: GROUND_Y - 46, w: 50, h: 46, baseY: GROUND_Y - 46, moveY: 32, speed: 2.6, phase: 1.2 },
+    { x: 675, y: GROUND_Y - 52, w: 52, h: 52, baseX: 675, moveX: 34, speed: 2.5, phase: 2.1 },
     { x: 825, y: GROUND_Y - 44, w: 48, h: 44 }
   ];
   const LEVEL3_COLLECTIBLES_TEMPLATE = [
@@ -265,7 +265,8 @@
     { x: 290, y: GROUND_Y - 22, minX: 268, maxX: 358, vx: 165, r: 20 },
     { x: 455, y: GROUND_Y - 22, minX: 422, maxX: 512, vx: -175, r: 20 },
     { x: 615, y: GROUND_Y - 22, minX: 576, maxX: 668, vx: 185, r: 20 },
-    { x: 765, y: GROUND_Y - 22, minX: 732, maxX: 818, vx: -180, r: 20 }
+    { x: 765, y: GROUND_Y - 22, minX: 732, maxX: 818, vx: -180, r: 20 },
+    { x: 845, y: 168, minX: 830, maxX: 912, vx: -105, r: 18 }
   ];
   const LEVEL3_FINISH = { x: 878, y: 142, r: 30 };
 
@@ -663,6 +664,16 @@
           p.y = p.baseY + Math.sin(time * p.speed + p.phase) * p.moveY;
         }
         p.dx = p.x - oldX;
+      }
+
+      // Animate moving obstacles & traps
+      for (const o of course.obstacles) {
+        if (o.moveX) {
+          o.x = o.baseX + Math.sin(time * o.speed + o.phase) * o.moveX;
+        }
+        if (o.moveY) {
+          o.y = o.baseY + Math.sin(time * o.speed + o.phase) * o.moveY;
+        }
       }
     }
 
