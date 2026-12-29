@@ -122,16 +122,44 @@
     }
   ];
 
-  // Simple Web Audio synth (no external files)
+  // Simple Web Audio synth + looping jungle background music (no external files)
   let audioCtx = null;
   let muted = false;
+  let musicTimer = null;
+  const MELODY = [262, 330, 392, 523, 392, 330, 294, 349, 440, 523, 440, 349];
+  let noteStep = 0;
 
-  function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null) {
-    if (muted) return;
+  function ensureAudio() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) audioCtx = new AC();
     }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function startMusic() {
+    if (muted || musicTimer) return;
+    ensureAudio();
+    musicTimer = setInterval(() => {
+      if (muted || mode !== "playing") return;
+      const freq = MELODY[noteStep % MELODY.length];
+      noteStep++;
+      playTone(freq, 0.22, "triangle", 0.032);
+    }, 340);
+  }
+
+  function stopMusic() {
+    if (musicTimer) {
+      clearInterval(musicTimer);
+      musicTimer = null;
+    }
+  }
+
+  function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null) {
+    if (muted) return;
+    ensureAudio();
     if (!audioCtx) return;
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
@@ -430,6 +458,7 @@
     initFireflies(LEVELS[idx].fireflies);
     hideOverlays();
     mode = "playing";
+    startMusic();
     updateHUD();
   }
 
@@ -1772,6 +1801,9 @@
   muteBtn.addEventListener("click", () => {
     muted = !muted;
     muteBtn.textContent = muted ? "🔇" : "🔊";
+    muteBtn.title = muted ? "Sound OFF (click to turn ON)" : "Sound ON (click to turn OFF)";
+    if (muted) stopMusic();
+    else if (mode === "playing") startMusic();
   });
 
   updateHUD();
