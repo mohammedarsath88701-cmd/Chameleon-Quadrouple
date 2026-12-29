@@ -8,6 +8,7 @@
   // UI elements
   const levelDisplay = document.getElementById("levelDisplay");
   const scoreDisplay = document.getElementById("scoreDisplay");
+  const bestDisplay = document.getElementById("bestDisplay");
   const goalDisplay = document.getElementById("goalDisplay");
   const comboDisplay = document.getElementById("comboDisplay");
   const comboPill = document.getElementById("comboPill");
@@ -182,6 +183,22 @@
 
   // Game state
   const MAX_LIVES = 5;
+  const HIGH_SCORE_KEY = "chameleon_quad_high_score";
+  const PROGRESS_KEY = "chameleon_quad_unlocked_level";
+  let highScore = Number(localStorage.getItem(HIGH_SCORE_KEY) || 0);
+  let unlockedLevel = Number(localStorage.getItem(PROGRESS_KEY) || 1);
+
+  function saveProgress(nextUnlocked = unlockedLevel) {
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+    }
+    if (nextUnlocked > unlockedLevel) {
+      unlockedLevel = Math.min(LEVELS.length, nextUnlocked);
+      localStorage.setItem(PROGRESS_KEY, String(unlockedLevel));
+    }
+  }
+
   let mode = "menu"; // menu | playing | levelclear | gameover | victory
   let levelIndex = 0;
   let score = 0;
@@ -374,6 +391,7 @@
     const lvl = LEVELS[levelIndex];
     levelDisplay.textContent = `${lvl.num} / ${LEVELS.length}`;
     scoreDisplay.textContent = score;
+    if (bestDisplay) bestDisplay.textContent = Math.max(highScore, score);
     goalDisplay.textContent = `${caughtInLevel} / ${lvl.goal}`;
     comboDisplay.textContent = `x${combo}`;
     comboPill.classList.toggle("hot", combo >= 3);
@@ -609,6 +627,7 @@
 
   function completeLevel() {
     const lvl = LEVELS[levelIndex];
+    saveProgress(levelIndex + 2);
     if (levelIndex < LEVELS.length - 1) {
       mode = "levelclear";
       levelBadge.textContent = lvl.num === 2 ? "LEVEL 2 VICTORY" : `LEVEL ${lvl.num} CLEAR`;
@@ -640,6 +659,7 @@
   }
 
   function gameOver(reason = "Match your chameleon's color before shooting a bug!") {
+    saveProgress();
     mode = "gameover";
     endBadge.textContent = "GAME OVER";
     endTitle.textContent = "Out of Lives!";
