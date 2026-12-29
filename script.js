@@ -397,6 +397,7 @@
     bossProjectiles = [];
     boss = idx === 1
       ? {
+        name: "MISTY GUARDIAN",
         x: 680,
         y: GROUND_Y - 40,
         r: 36,
@@ -406,9 +407,25 @@
         attackTimer: 2.2,
         dashTimer: 0,
         hitFlash: 0,
-        alive: true
+        alive: true,
+        isFinal: false
       }
-      : null;
+      : idx === 2
+        ? {
+          name: "JUNGLE OVERLORD",
+          x: 700,
+          y: GROUND_Y - 44,
+          r: 42,
+          hp: 8,
+          maxHp: 8,
+          vx: -145,
+          attackTimer: 1.8,
+          dashTimer: 0,
+          hitFlash: 0,
+          alive: true,
+          isFinal: true
+        }
+        : null;
     spawnTimer = 0.5;
     initFireflies(LEVELS[idx].fireflies);
     hideOverlays();
@@ -585,11 +602,15 @@
     if (boss.hp <= 0) {
       boss.hp = 0;
       boss.alive = false;
-      score += 200;
-      addParticles(boss.x, boss.y, "#a78bfa", 32);
-      addPopup(boss.x, boss.y - 48, "+200 BOSS DEFEATED!", "#fde047");
+      const bonus = boss.isFinal ? 500 : 200;
+      score += bonus;
+      addParticles(boss.x, boss.y, "#a78bfa", 36);
+      addPopup(boss.x, boss.y - 48, `+${bonus} ${boss.isFinal ? "FINAL BOSS DEFEATED!" : "BOSS DEFEATED!"}`, "#fde047");
       playTone(523, 0.28, "triangle", 0.12, 1046);
       updateHUD();
+      if (boss.isFinal) {
+        completeLevel();
+      }
     }
   }
 
@@ -1654,7 +1675,7 @@
     ctx.fillStyle = "#fff";
     ctx.font = "900 12px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`MISTY GUARDIAN  ${boss.hp}/${boss.maxHp}`, W / 2, barY - 7);
+    ctx.fillText(`${boss.name || "BOSS"}  ${boss.hp}/${boss.maxHp}`, W / 2, barY - 7);
     ctx.restore();
   }
 
