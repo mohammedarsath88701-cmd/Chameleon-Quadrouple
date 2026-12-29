@@ -572,12 +572,20 @@
       playTone(523, 0.16, "triangle", 0.1, 784);
     } else {
       mode = "victory";
-      endBadge.textContent = "VICTORY!";
-      endTitle.textContent = "Jungle Champion!";
-      endSubtitle.textContent = "You conquered all 3 levels of Chameleon Quadrouple!";
+      endBadge.textContent = "🎉 VICTORY!";
+      endTitle.textContent = "Congratulations, Jungle Champion!";
+      endSubtitle.textContent = "You defeated the Jungle Overlord and conquered all 3 levels of Chameleon Quadrouple!";
       endScore.textContent = score;
-      endLevel.textContent = "Level 3 Clear";
+      endLevel.textContent = "All 3 Levels Clear";
       endOverlay.classList.add("active");
+      for (let i = 0; i < 6; i++) {
+        addParticles(
+          160 + i * 130,
+          140 + (i % 2) * 80,
+          COLORS[i % COLORS.length].light,
+          20
+        );
+      }
       playTone(659, 0.25, "triangle", 0.12, 1046);
     }
   }
