@@ -236,6 +236,39 @@
   ];
   const LEVEL2_FINISH = { x: 865, y: 196, r: 30 };
 
+  const LEVEL3_PLATFORMS = [
+    { x: 130, y: 410, w: 110, h: 18 },
+    { x: 290, y: 345, w: 105, h: 18, baseX: 290, moveX: 55, speed: 2.2, phase: 0 },
+    { x: 455, y: 275, w: 100, h: 18, baseY: 275, moveY: 48, speed: 2.4, phase: 1.1 },
+    { x: 615, y: 225, w: 100, h: 18, baseX: 615, moveX: 45, speed: 2.3, phase: 2.0 },
+    { x: 765, y: 310, w: 105, h: 18, baseY: 310, moveY: 40, speed: 2.6, phase: 0.7 },
+    { x: 825, y: 190, w: 105, h: 18 }
+  ];
+  const LEVEL3_OBSTACLES = [
+    { x: 215, y: GROUND_Y - 42, w: 46, h: 42 },
+    { x: 365, y: GROUND_Y - 50, w: 52, h: 50 },
+    { x: 520, y: GROUND_Y - 46, w: 50, h: 46 },
+    { x: 675, y: GROUND_Y - 52, w: 52, h: 52 },
+    { x: 825, y: GROUND_Y - 44, w: 48, h: 44 }
+  ];
+  const LEVEL3_COLLECTIBLES_TEMPLATE = [
+    { x: 185, y: 375, type: "speed", value: 30 },
+    { x: 342, y: 310, type: "coin", value: 20 },
+    { x: 505, y: 240, type: "shield", value: 30 },
+    { x: 665, y: 190, type: "gem", value: 50 },
+    { x: 815, y: 275, type: "coin", value: 20 },
+    { x: 878, y: 155, type: "gem", value: 50 },
+    { x: 295, y: GROUND_Y - 26, type: "coin", value: 20 },
+    { x: 595, y: GROUND_Y - 26, type: "gem", value: 50 }
+  ];
+  const LEVEL3_ENEMIES_TEMPLATE = [
+    { x: 290, y: GROUND_Y - 22, minX: 268, maxX: 358, vx: 165, r: 20 },
+    { x: 455, y: GROUND_Y - 22, minX: 422, maxX: 512, vx: -175, r: 20 },
+    { x: 615, y: GROUND_Y - 22, minX: 576, maxX: 668, vx: 185, r: 20 },
+    { x: 765, y: GROUND_Y - 22, minX: 732, maxX: 818, vx: -180, r: 20 }
+  ];
+  const LEVEL3_FINISH = { x: 878, y: 142, r: 30 };
+
   function getCourse(idx) {
     if (idx === 0) {
       return {
@@ -253,6 +286,15 @@
         collectibles: LEVEL2_COLLECTIBLES_TEMPLATE,
         enemies: LEVEL2_ENEMIES_TEMPLATE,
         finish: LEVEL2_FINISH
+      };
+    }
+    if (idx === 2) {
+      return {
+        platforms: LEVEL3_PLATFORMS,
+        obstacles: LEVEL3_OBSTACLES,
+        collectibles: LEVEL3_COLLECTIBLES_TEMPLATE,
+        enemies: LEVEL3_ENEMIES_TEMPLATE,
+        finish: LEVEL3_FINISH
       };
     }
     return null;
@@ -1066,18 +1108,18 @@
 
   function drawCourse(course) {
     // Ground floor strip
-    ctx.fillStyle = levelIndex === 1 ? "#0b3b3c" : "#1e3a29";
+    ctx.fillStyle = levelIndex === 2 ? "#1e1b4b" : levelIndex === 1 ? "#0b3b3c" : "#1e3a29";
     ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-    ctx.fillStyle = levelIndex === 1 ? "#2dd4bf" : "#4ade80";
+    ctx.fillStyle = levelIndex === 2 ? "#a855f7" : levelIndex === 1 ? "#2dd4bf" : "#4ade80";
     ctx.fillRect(0, GROUND_Y, W, 6);
 
     // Platforms
     for (const p of course.platforms) {
-      ctx.fillStyle = levelIndex === 1 ? "#334155" : "#5c3a21";
+      ctx.fillStyle = levelIndex === 2 ? "#312e81" : levelIndex === 1 ? "#334155" : "#5c3a21";
       ctx.beginPath();
       ctx.roundRect(p.x, p.y, p.w, p.h, 8);
       ctx.fill();
-      ctx.fillStyle = levelIndex === 1 ? "#2dd4bf" : "#4ade80";
+      ctx.fillStyle = levelIndex === 2 ? "#34d399" : levelIndex === 1 ? "#2dd4bf" : "#4ade80";
       ctx.beginPath();
       ctx.roundRect(p.x + 2, p.y, p.w - 4, 6, 4);
       ctx.fill();
