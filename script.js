@@ -161,7 +161,16 @@
 
   let mouse = { x: W * 0.65, y: H * 0.35 };
   let keys = {};
-  let chameleon = { x: 185, y: 405, pulse: 0, speed: 260 };
+  let chameleon = {
+    x: 185,
+    y: 405,
+    vx: 0,
+    vy: 0,
+    pulse: 0,
+    accel: 1600,
+    maxSpeed: 290,
+    friction: 0.86
+  };
   let tongue = { active: false, phase: "out", progress: 0, tx: 0, ty: 0, targetBug: null };
   let bugs = [];
   let particles = [];
@@ -390,20 +399,43 @@
 
     if (mode !== "playing") return;
 
-    // Basic keyboard movement for player character (Arrow keys / WASD)
+    // Smooth keyboard movement for player character (Arrow keys / WASD)
     let dx = 0;
     let dy = 0;
     if (keys["ArrowLeft"] || keys["a"] || keys["A"]) dx -= 1;
     if (keys["ArrowRight"] || keys["d"] || keys["D"]) dx += 1;
     if (keys["ArrowUp"] || keys["w"] || keys["W"]) dy -= 1;
     if (keys["ArrowDown"] || keys["s"] || keys["S"]) dy += 1;
+
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy);
-      chameleon.x += (dx / len) * chameleon.speed * dt;
-      chameleon.y += (dy / len) * chameleon.speed * dt;
-      chameleon.x = Math.max(70, Math.min(W - 90, chameleon.x));
-      chameleon.y = Math.max(70, Math.min(H - 90, chameleon.y));
+      chameleon.vx += (dx / len) * chameleon.accel * dt;
+      chameleon.vy += (dy / len) * chameleon.accel * dt;
+    } else {
+      const damp = Math.pow(chameleon.friction, dt * 60);
+      chameleon.vx *= damp;
+      chameleon.vy *= damp;
     }
+
+    // Clamp max speed
+    const spd = Math.hypot(chameleon.vx, chameleon.vy);
+    if (spd > chameleon.maxSpeed) {
+      chameleon.vx = (chameleon.vx / spd) * chameleon.maxSpeed;
+      chameleon.vy = (chameleon.vy / spd) * chameleon.maxSpeed;
+    }
+
+    chameleon.x += chameleon.vx * dt;
+    chameleon.y += chameleon.vy * dt;
+
+    // Screen boundary limits
+    const minX = 72;
+    const maxX = W - 88;
+    const minY = 64;
+    const maxY = H - 82;
+    if (chameleon.x < minX) { chameleon.x = minX; chameleon.vx = 0; }
+    if (chameleon.x > maxX) { chameleon.x = maxX; chameleon.vx = 0; }
+    if (chameleon.y < minY) { chameleon.y = minY; chameleon.vy = 0; }
+    if (chameleon.y > maxY) { chameleon.y = maxY; chameleon.vy = 0; }
 
     // Spawn bugs
     spawnTimer -= dt;
