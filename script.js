@@ -500,7 +500,7 @@
     const lvl = LEVELS[levelIndex];
     if (levelIndex < LEVELS.length - 1) {
       mode = "levelclear";
-      levelBadge.textContent = `LEVEL ${lvl.num} CLEAR`;
+      levelBadge.textContent = lvl.num === 2 ? "LEVEL 2 VICTORY" : `LEVEL ${lvl.num} CLEAR`;
       levelTitle.textContent = `${lvl.name} Conquered!`;
       levelSubtitle.textContent = lvl.nextHint;
       levelScore.textContent = score;
