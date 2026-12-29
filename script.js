@@ -201,6 +201,11 @@
     { x: 720, y: GROUND_Y - 26, type: "coin", value: 20 }
   ];
   let collectibles = [];
+  const LEVEL1_ENEMIES_TEMPLATE = [
+    { x: 430, y: GROUND_Y - 22, minX: 398, maxX: 580, vx: 85, r: 20 },
+    { x: 700, y: GROUND_Y - 22, minX: 665, maxX: 790, vx: -95, r: 20 }
+  ];
+  let enemies = [];
   let tongue = { active: false, phase: "out", progress: 0, tx: 0, ty: 0, targetBug: null };
   let bugs = [];
   let particles = [];
@@ -274,6 +279,9 @@
     chameleon.invuln = 0;
     collectibles = idx === 0
       ? LEVEL1_COLLECTIBLES_TEMPLATE.map((c, i) => ({ ...c, phase: i * 0.7 }))
+      : [];
+    enemies = idx === 0
+      ? LEVEL1_ENEMIES_TEMPLATE.map((e) => ({ ...e }))
       : [];
     spawnTimer = 0.5;
     initFireflies(LEVELS[idx].fireflies);
@@ -415,11 +423,11 @@
     }
   }
 
-  function gameOver() {
+  function gameOver(reason = "Match your chameleon's color before shooting a bug!") {
     mode = "gameover";
     endBadge.textContent = "GAME OVER";
     endTitle.textContent = "Out of Lives!";
-    endSubtitle.textContent = "Match your chameleon's color before shooting a bug!";
+    endSubtitle.textContent = reason;
     endScore.textContent = score;
     endLevel.textContent = `Level ${LEVELS[levelIndex].num}`;
     endOverlay.classList.add("active");
@@ -549,6 +557,31 @@
           playTone(isGem ? 740 : 620, 0.12, "sine", 0.08, isGem ? 1120 : 880);
           collectibles.splice(i, 1);
           updateHUD();
+        }
+      }
+    }
+
+    // Patrolling enemies (Level 1) — touching an enemy triggers Game Over
+    if (levelIndex === 0) {
+      for (const e of enemies) {
+        e.x += e.vx * dt;
+        if (e.x <= e.minX) {
+          e.x = e.minX;
+          e.vx = Math.abs(e.vx);
+        } else if (e.x >= e.maxX) {
+          e.x = e.maxX;
+          e.vx = -Math.abs(e.vx);
+        }
+
+        const dist = Math.hypot(chameleon.x - e.x, chameleon.y + 8 - e.y);
+        if (dist < e.r + 24) {
+          lives = 0;
+          combo = 1;
+          addParticles(chameleon.x, chameleon.y, "#f87171", 24);
+          playTone(150, 0.28, "sawtooth", 0.1, 75);
+          updateHUD();
+          gameOver("You touched a jungle enemy! Jump over them to stay safe.");
+          return;
         }
       }
     }
@@ -853,6 +886,50 @@
         ctx.fill();
         ctx.stroke();
       }
+      ctx.restore();
+    }
+
+    // Patrolling enemy beetles
+    for (const e of enemies) {
+      const step = Math.sin(time * 12) * 3;
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // Glow aura
+      ctx.fillStyle = "rgba(239, 68, 68, 0.25)";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r + 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Legs
+      ctx.strokeStyle = "#1e1b4b";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-12, 10); ctx.lineTo(-16, 20 + step);
+      ctx.moveTo(0, 12); ctx.lineTo(0, 21 - step);
+      ctx.moveTo(12, 10); ctx.lineTo(16, 20 + step);
+      ctx.stroke();
+
+      // Dark spiky shell body
+      ctx.fillStyle = "#7f1d1d";
+      ctx.strokeStyle = "#f87171";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r, Math.PI, 0);
+      ctx.lineTo(e.r, 10);
+      ctx.lineTo(-e.r, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing angry eyes facing movement direction
+      const dir = e.vx >= 0 ? 1 : -1;
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(dir * 7, -2, 3.5, 0, Math.PI * 2);
+      ctx.arc(dir * 13, -1, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.restore();
     }
   }
