@@ -205,9 +205,9 @@
   ];
   const LEVEL2_PLATFORMS = [
     { x: 180, y: 400, w: 120, h: 18 },
-    { x: 350, y: 335, w: 125, h: 18 },
-    { x: 525, y: 270, w: 115, h: 18 },
-    { x: 690, y: 330, w: 120, h: 18 },
+    { x: 350, y: 335, w: 125, h: 18, baseX: 350, moveX: 48, speed: 1.7, phase: 0 },
+    { x: 525, y: 270, w: 115, h: 18, baseY: 270, moveY: 36, speed: 2.1, phase: 1.4 },
+    { x: 690, y: 330, w: 120, h: 18, baseX: 690, moveX: 42, speed: 1.9, phase: 2.2 },
     { x: 800, y: 245, w: 115, h: 18 }
   ];
   const LEVEL2_OBSTACLES = [
@@ -226,9 +226,11 @@
     { x: 660, y: GROUND_Y - 26, type: "coin", value: 20 }
   ];
   const LEVEL2_ENEMIES_TEMPLATE = [
-    { x: 330, y: GROUND_Y - 22, minX: 315, maxX: 412, vx: 120, r: 20 },
-    { x: 500, y: GROUND_Y - 22, minX: 475, maxX: 568, vx: -135, r: 20 },
-    { x: 675, y: GROUND_Y - 22, minX: 632, maxX: 728, vx: 145, r: 20 }
+    { x: 200, y: GROUND_Y - 22, minX: 120, maxX: 255, vx: 130, r: 20 },
+    { x: 330, y: GROUND_Y - 22, minX: 315, maxX: 412, vx: 145, r: 20 },
+    { x: 500, y: GROUND_Y - 22, minX: 475, maxX: 568, vx: -155, r: 20 },
+    { x: 675, y: GROUND_Y - 22, minX: 632, maxX: 728, vx: 165, r: 20 },
+    { x: 830, y: 223, minX: 810, maxX: 895, vx: -95, r: 18 }
   ];
   const LEVEL2_FINISH = { x: 865, y: 196, r: 30 };
 
@@ -547,16 +549,31 @@
     const playerBottom = chameleon.y + 40;
 
     const course = getCourse(levelIndex);
+    if (course) {
+      // Animate moving platforms
+      for (const p of course.platforms) {
+        const oldX = p.x;
+        if (p.moveX) {
+          p.x = p.baseX + Math.sin(time * p.speed + p.phase) * p.moveX;
+        }
+        if (p.moveY) {
+          p.y = p.baseY + Math.sin(time * p.speed + p.phase) * p.moveY;
+        }
+        p.dx = p.x - oldX;
+      }
+    }
+
     if (course && chameleon.vy >= 0) {
       for (const p of course.platforms) {
         if (
           playerRight > p.x &&
           playerLeft < p.x + p.w &&
-          prevBottom <= p.y + 8 &&
+          prevBottom <= p.y + 12 &&
           playerBottom >= p.y
         ) {
           chameleon.y = p.y - 40;
           chameleon.vy = 0;
+          chameleon.x += p.dx || 0;
           chameleon.onGround = true;
           break;
         }
