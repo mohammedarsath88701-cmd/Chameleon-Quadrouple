@@ -147,11 +147,12 @@
   }
 
   // Game state
+  const MAX_LIVES = 5;
   let mode = "menu"; // menu | playing | levelclear | gameover | victory
   let levelIndex = 0;
   let score = 0;
   let caughtInLevel = 0;
-  let lives = 3;
+  let lives = MAX_LIVES;
   let combo = 1;
   let maxCombo = 1;
   let colorIndex = 0;
@@ -238,7 +239,8 @@
     goalDisplay.textContent = `${caughtInLevel} / ${lvl.goal}`;
     comboDisplay.textContent = `x${combo}`;
     comboPill.classList.toggle("hot", combo >= 3);
-    heartsDisplay.textContent = "❤️".repeat(Math.max(0, lives)) + "🖤".repeat(Math.max(0, 3 - lives));
+    heartsDisplay.textContent =
+      "❤️".repeat(Math.max(0, lives)) + "🖤".repeat(Math.max(0, MAX_LIVES - lives));
   }
 
   function hideOverlays() {
@@ -257,7 +259,7 @@
 
   function startLevelFromMenu(idx) {
     score = 0;
-    lives = 3;
+    lives = MAX_LIVES;
     combo = 1;
     maxCombo = 1;
     setActiveColor(0);
@@ -292,7 +294,7 @@
 
   function startNewGame() {
     score = 0;
-    lives = 3;
+    lives = MAX_LIVES;
     combo = 1;
     maxCombo = 1;
     setActiveColor(0);
@@ -561,7 +563,7 @@
       }
     }
 
-    // Patrolling enemies (Level 1) — touching an enemy triggers Game Over
+    // Patrolling enemies (Level 1) — reduce 1 life when hit
     if (levelIndex === 0) {
       for (const e of enemies) {
         e.x += e.vx * dt;
@@ -574,14 +576,20 @@
         }
 
         const dist = Math.hypot(chameleon.x - e.x, chameleon.y + 8 - e.y);
-        if (dist < e.r + 24) {
-          lives = 0;
+        if (chameleon.invuln <= 0 && dist < e.r + 24) {
+          lives--;
           combo = 1;
-          addParticles(chameleon.x, chameleon.y, "#f87171", 24);
-          playTone(150, 0.28, "sawtooth", 0.1, 75);
+          chameleon.invuln = 1.4;
+          chameleon.vy = -340;
+          addParticles(chameleon.x, chameleon.y, "#f87171", 18);
+          addPopup(chameleon.x, chameleon.y - 36, "-1 LIFE", "#f87171");
+          playTone(150, 0.24, "sawtooth", 0.1, 80);
           updateHUD();
-          gameOver("You touched a jungle enemy! Jump over them to stay safe.");
-          return;
+          if (lives <= 0) {
+            gameOver("You ran out of health! Jump over enemies to survive.");
+            return;
+          }
+          break;
         }
       }
     }
