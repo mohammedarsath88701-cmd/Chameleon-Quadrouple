@@ -160,7 +160,8 @@
   let lastTs = 0;
 
   let mouse = { x: W * 0.65, y: H * 0.35 };
-  let chameleon = { x: 185, y: 405, pulse: 0 };
+  let keys = {};
+  let chameleon = { x: 185, y: 405, pulse: 0, speed: 260 };
   let tongue = { active: false, phase: "out", progress: 0, tx: 0, ty: 0, targetBug: null };
   let bugs = [];
   let particles = [];
@@ -389,6 +390,21 @@
 
     if (mode !== "playing") return;
 
+    // Basic keyboard movement for player character (Arrow keys / WASD)
+    let dx = 0;
+    let dy = 0;
+    if (keys["ArrowLeft"] || keys["a"] || keys["A"]) dx -= 1;
+    if (keys["ArrowRight"] || keys["d"] || keys["D"]) dx += 1;
+    if (keys["ArrowUp"] || keys["w"] || keys["W"]) dy -= 1;
+    if (keys["ArrowDown"] || keys["s"] || keys["S"]) dy += 1;
+    if (dx !== 0 || dy !== 0) {
+      const len = Math.hypot(dx, dy);
+      chameleon.x += (dx / len) * chameleon.speed * dt;
+      chameleon.y += (dy / len) * chameleon.speed * dt;
+      chameleon.x = Math.max(70, Math.min(W - 90, chameleon.x));
+      chameleon.y = Math.max(70, Math.min(H - 90, chameleon.y));
+    }
+
     // Spawn bugs
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
@@ -589,6 +605,9 @@
     ctx.closePath();
     ctx.fill();
 
+    // Winding colorful jungle tube across the scene
+    drawWindingTube();
+
     // Moss highlight on branch
     ctx.fillStyle = lvl.moss;
     ctx.globalAlpha = 0.55;
@@ -601,6 +620,37 @@
     // Corner tropical leaf framing
     drawCornerLeaf(20, 18, 0.35, 1.0, "#166534");
     drawCornerLeaf(W - 25, 22, 2.75, 1.05, "#14532d");
+  }
+
+  function drawWindingTube() {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Outer tube shadow/border
+    ctx.beginPath();
+    ctx.moveTo(40, 520);
+    ctx.bezierCurveTo(240, 520, 260, 220, 480, 260);
+    ctx.bezierCurveTo(680, 295, 700, 120, 920, 140);
+    ctx.strokeStyle = "rgba(5, 46, 22, 0.72)";
+    ctx.lineWidth = 42;
+    ctx.stroke();
+
+    // Colorful main tube body
+    const tubeGrad = ctx.createLinearGradient(40, 520, 920, 140);
+    tubeGrad.addColorStop(0, "#16a34a");
+    tubeGrad.addColorStop(0.35, "#facc15");
+    tubeGrad.addColorStop(0.7, "#38bdf8");
+    tubeGrad.addColorStop(1, "#a78bfa");
+    ctx.strokeStyle = tubeGrad;
+    ctx.lineWidth = 32;
+    ctx.stroke();
+
+    // Glossy inner highlight stripe
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawCornerLeaf(x, y, angle, scale, color) {
@@ -846,10 +896,18 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    keys[e.key] = true;
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+    }
     if (e.key === "1") setActiveColor(0);
     else if (e.key === "2") setActiveColor(1);
     else if (e.key === "3") setActiveColor(2);
     else if (e.key === "4") setActiveColor(3);
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys[e.key] = false;
   });
 
   colorButtons.forEach((btn) => {
