@@ -41,15 +41,54 @@
     <div class="canvas-wrap">
       <canvas id="gameCanvas" width="960" height="580"></canvas>
 
-      <!-- Start Screen Overlay -->
+      <!-- Start / Main Menu Overlay -->
       <div class="overlay active" id="startOverlay">
-        <div class="overlay-card">
+        <div class="overlay-card menu-card">
           <div class="badge">2D JUNGLE ARCADE</div>
           <h1 class="title">Chameleon <span>Quadrouple</span></h1>
           <p class="subtitle">
             Switch between <strong>4 vivid colors</strong> and zap matching jungle bugs across
             <strong>3 wild levels</strong>!
           </p>
+
+          <div class="menu-actions">
+            <button class="btn-primary menu-btn" id="startBtn">▶ Play</button>
+            <button class="btn-secondary menu-btn" id="levelSelectBtn">🗺 Level Selection</button>
+            <button class="btn-secondary menu-btn" id="instructionsBtn">📖 Instructions</button>
+          </div>
+          <p class="hint">Keys 1–4 or bottom orbs to morph • Click bugs to zap</p>
+        </div>
+      </div>
+
+      <!-- Instructions Overlay -->
+      <div class="overlay" id="instructionsOverlay">
+        <div class="overlay-card wide-card">
+          <div class="badge">HOW TO PLAY</div>
+          <h2 class="title-sm">Game Instructions</h2>
+          <div class="instructions-grid">
+            <div class="instruction-item">
+              <span class="step-num">1</span>
+              <div>
+                <strong>Morph Your Color</strong>
+                <p>Press <kbd>1</kbd>–<kbd>4</kbd> or click the color orbs below to change the chameleon's skin.</p>
+              </div>
+            </div>
+            <div class="instruction-item">
+              <span class="step-num">2</span>
+              <div>
+                <strong>Zap Matching Bugs</strong>
+                <p>Click or tap flying bugs that match your current color to catch them with your tongue.</p>
+              </div>
+            </div>
+            <div class="instruction-item">
+              <span class="step-num">3</span>
+              <div>
+                <strong>Build Quad Combos</strong>
+                <p>Consecutive matches boost your multiplier up to <strong>x4 QUAD!</strong> Wrong colors cost 1 heart.
+                </p>
+              </div>
+            </div>
+          </div>
 
           <div class="legend">
             <div class="legend-item"><span class="dot green"></span><kbd>1</kbd> Emerald</div>
@@ -58,8 +97,41 @@
             <div class="legend-item"><span class="dot blue"></span><kbd>4</kbd> Sapphire</div>
           </div>
 
-          <button class="btn-primary" id="startBtn">▶ Start Game</button>
-          <p class="hint">Click bugs to shoot tongue • Keys 1–4 or buttons below to morph</p>
+          <div class="modal-footer">
+            <button class="btn-secondary" id="instructionsBackBtn">← Back to Menu</button>
+            <button class="btn-primary" id="instructionsPlayBtn">▶ Play Now</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Selection Overlay -->
+      <div class="overlay" id="levelSelectOverlay">
+        <div class="overlay-card wide-card">
+          <div class="badge">CHOOSE YOUR JUNGLE</div>
+          <h2 class="title-sm">Level Selection</h2>
+          <div class="level-grid">
+            <button class="level-card lvl-1" data-level="0">
+              <span class="lvl-tag">LEVEL 1</span>
+              <strong class="lvl-name">Sunlit Canopy</strong>
+              <span class="lvl-meta">Goal: 10 bugs • Calm breeze</span>
+              <span class="lvl-cta">Play →</span>
+            </button>
+            <button class="level-card lvl-2" data-level="1">
+              <span class="lvl-tag">LEVEL 2</span>
+              <strong class="lvl-name">Misty Waterfall</strong>
+              <span class="lvl-meta">Goal: 15 bugs • Faster weaving</span>
+              <span class="lvl-cta">Play →</span>
+            </button>
+            <button class="level-card lvl-3" data-level="2">
+              <span class="lvl-tag">LEVEL 3</span>
+              <strong class="lvl-name">Bioluminescent Night</strong>
+              <span class="lvl-meta">Goal: 20 bugs • Full rush</span>
+              <span class="lvl-cta">Play →</span>
+            </button>
+          </div>
+          <div class="modal-footer center">
+            <button class="btn-secondary" id="levelSelectBackBtn">← Back to Menu</button>
+          </div>
         </div>
       </div>
 

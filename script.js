@@ -15,10 +15,18 @@
   const muteBtn = document.getElementById("muteBtn");
 
   const startOverlay = document.getElementById("startOverlay");
+  const instructionsOverlay = document.getElementById("instructionsOverlay");
+  const levelSelectOverlay = document.getElementById("levelSelectOverlay");
   const levelOverlay = document.getElementById("levelOverlay");
   const endOverlay = document.getElementById("endOverlay");
 
   const startBtn = document.getElementById("startBtn");
+  const levelSelectBtn = document.getElementById("levelSelectBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const instructionsBackBtn = document.getElementById("instructionsBackBtn");
+  const instructionsPlayBtn = document.getElementById("instructionsPlayBtn");
+  const levelSelectBackBtn = document.getElementById("levelSelectBackBtn");
+  const levelCards = [...document.querySelectorAll(".level-card")];
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const restartBtn = document.getElementById("restartBtn");
 
@@ -190,8 +198,25 @@
 
   function hideOverlays() {
     startOverlay.classList.remove("active");
+    instructionsOverlay.classList.remove("active");
+    levelSelectOverlay.classList.remove("active");
     levelOverlay.classList.remove("active");
     endOverlay.classList.remove("active");
+  }
+
+  function showMenu() {
+    hideOverlays();
+    startOverlay.classList.add("active");
+    mode = "menu";
+  }
+
+  function startLevelFromMenu(idx) {
+    score = 0;
+    lives = 3;
+    combo = 1;
+    maxCombo = 1;
+    setActiveColor(0);
+    startLevel(idx);
   }
 
   function startLevel(idx) {
@@ -833,7 +858,27 @@
     });
   });
 
-  startBtn.addEventListener("click", startNewGame);
+  startBtn.addEventListener("click", () => startLevelFromMenu(0));
+  levelSelectBtn.addEventListener("click", () => {
+    hideOverlays();
+    levelSelectOverlay.classList.add("active");
+    playTone(420, 0.08, "triangle", 0.05);
+  });
+  instructionsBtn.addEventListener("click", () => {
+    hideOverlays();
+    instructionsOverlay.classList.add("active");
+    playTone(420, 0.08, "triangle", 0.05);
+  });
+  instructionsBackBtn.addEventListener("click", showMenu);
+  levelSelectBackBtn.addEventListener("click", showMenu);
+  instructionsPlayBtn.addEventListener("click", () => startLevelFromMenu(0));
+  levelCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      const idx = Number(card.dataset.level);
+      playTone(520 + idx * 80, 0.1, "triangle", 0.07);
+      startLevelFromMenu(idx);
+    });
+  });
   nextLevelBtn.addEventListener("click", () => startLevel(levelIndex + 1));
   restartBtn.addEventListener("click", startNewGame);
 
