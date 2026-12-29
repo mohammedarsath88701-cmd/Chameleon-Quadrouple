@@ -264,6 +264,8 @@
     { x: 700, y: GROUND_Y - 22, minX: 665, maxX: 790, vx: -95, r: 20 }
   ];
   let enemies = [];
+  let boss = null;
+  let bossProjectiles = [];
   const LEVEL1_FINISH = { x: 825, y: 218, r: 30 };
   let tongue = { active: false, phase: "out", progress: 0, tx: 0, ty: 0, targetBug: null };
   let bugs = [];
@@ -347,6 +349,21 @@
     enemies = course
       ? course.enemies.map((e) => ({ ...e }))
       : [];
+    bossProjectiles = [];
+    boss = idx === 1
+      ? {
+        x: 680,
+        y: GROUND_Y - 40,
+        r: 36,
+        hp: 5,
+        maxHp: 5,
+        vx: -115,
+        attackTimer: 2.2,
+        dashTimer: 0,
+        hitFlash: 0,
+        alive: true
+      }
+      : null;
     spawnTimer = 0.5;
     initFireflies(LEVELS[idx].fireflies);
     hideOverlays();
@@ -411,6 +428,21 @@
 
   function shootTongue(x, y) {
     if (mode !== "playing" || tongue.active) return;
+
+    // Check if clicking near the Level 2 mini-boss to hit it with tongue!
+    if (boss && boss.alive && Math.hypot(boss.x - x, boss.y - y) < boss.r + 34) {
+      tongue = {
+        active: true,
+        phase: "out",
+        progress: 0,
+        tx: boss.x,
+        ty: boss.y,
+        targetBug: null,
+        hitBoss: true
+      };
+      playTone(540, 0.08, "sine", 0.06, 820);
+      return;
+    }
 
     // Check if clicking near a bug for generous aim assist
     let hit = null;
@@ -496,6 +528,24 @@
     endScore.textContent = score;
     endLevel.textContent = `Level ${LEVELS[levelIndex].num}`;
     endOverlay.classList.add("active");
+  }
+
+  function damageBoss(amount) {
+    if (!boss || !boss.alive) return;
+    boss.hp -= amount;
+    boss.hitFlash = 0.25;
+    addParticles(boss.x, boss.y, "#fde047", 16);
+    addPopup(boss.x, boss.y - 44, `-${amount} HP`, "#fde047");
+    playTone(300, 0.14, "square", 0.08, 190);
+    if (boss.hp <= 0) {
+      boss.hp = 0;
+      boss.alive = false;
+      score += 200;
+      addParticles(boss.x, boss.y, "#a78bfa", 32);
+      addPopup(boss.x, boss.y - 48, "+200 BOSS DEFEATED!", "#fde047");
+      playTone(523, 0.28, "triangle", 0.12, 1046);
+      updateHUD();
+    }
   }
 
   function update(dt) {
@@ -694,6 +744,89 @@
       }
     }
 
+    // Level 2 Mini-Boss update (patrol, dash charge, projectile attack)
+    if (boss && boss.alive) {
+      if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+
+      boss.attackTimer -= dt;
+      if (boss.attackTimer <= 0) {
+        boss.attackTimer = 2.4;
+        // Alternate between dash charge and spore projectile
+        if (Math.random() < 0.5) {
+          boss.dashTimer = 0.7;
+          boss.vx = boss.x > chameleon.x ? -290 : 290;
+          addPopup(boss.x, boss.y - 46, "CHARGE!", "#f97316");
+        } else {
+          const dir = chameleon.x < boss.x ? -1 : 1;
+          bossProjectiles.push({
+            x: boss.x + dir * 32,
+            y: boss.y - 4,
+            vx: dir * 240,
+            r: 10
+          });
+          playTone(260, 0.12, "sawtooth", 0.07, 160);
+        }
+      }
+
+      if (boss.dashTimer > 0) {
+        boss.dashTimer -= dt;
+        if (boss.dashTimer <= 0) {
+          boss.vx = boss.vx >= 0 ? 115 : -115;
+        }
+      }
+
+      boss.x += boss.vx * dt;
+      if (boss.x < 120) { boss.x = 120; boss.vx = Math.abs(boss.vx); }
+      if (boss.x > W - 120) { boss.x = W - 120; boss.vx = -Math.abs(boss.vx); }
+
+      // Player vs Boss collision (stomp from above damages boss!)
+      const bDist = Math.hypot(chameleon.x - boss.x, chameleon.y + 8 - boss.y);
+      if (bDist < boss.r + 28) {
+        if (chameleon.vy > 0 && chameleon.y < boss.y - 16) {
+          chameleon.vy = -460;
+          damageBoss(1);
+        } else if (chameleon.invuln <= 0 && chameleon.shield <= 0) {
+          lives--;
+          combo = 1;
+          chameleon.invuln = 1.4;
+          chameleon.vy = -340;
+          addParticles(chameleon.x, chameleon.y, "#f87171", 18);
+          addPopup(chameleon.x, chameleon.y - 36, "-1 LIFE", "#f87171");
+          playTone(150, 0.24, "sawtooth", 0.1, 80);
+          updateHUD();
+          if (lives <= 0) {
+            gameOver("The Misty Guardian defeated you!");
+            return;
+          }
+        }
+      }
+    }
+
+    // Boss projectiles
+    for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+      const pr = bossProjectiles[i];
+      pr.x += pr.vx * dt;
+      if (pr.x < -30 || pr.x > W + 30) {
+        bossProjectiles.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(chameleon.x - pr.x, chameleon.y - pr.y) < pr.r + 24) {
+        bossProjectiles.splice(i, 1);
+        if (chameleon.invuln <= 0 && chameleon.shield <= 0) {
+          lives--;
+          combo = 1;
+          chameleon.invuln = 1.4;
+          addPopup(chameleon.x, chameleon.y - 36, "-1 LIFE", "#f87171");
+          playTone(170, 0.2, "sawtooth", 0.08, 90);
+          updateHUD();
+          if (lives <= 0) {
+            gameOver("Hit by the Misty Guardian's attack!");
+            return;
+          }
+        }
+      }
+    }
+
     // Finish Point collision — show Level Completed!
     if (course) {
       const fDist = Math.hypot(chameleon.x - course.finish.x, chameleon.y - course.finish.y);
@@ -753,7 +886,10 @@
         }
         if (tongue.progress <= 0) {
           tongue.active = false;
-          if (tongue.targetBug) {
+          if (tongue.hitBoss) {
+            damageBoss(1);
+            tongue.hitBoss = false;
+          } else if (tongue.targetBug) {
             handleBugHit(tongue.targetBug);
             tongue.targetBug = null;
           }
@@ -1372,8 +1508,82 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawBossAndProjectiles() {
+    // Projectiles
+    for (const pr of bossProjectiles) {
+      ctx.save();
+      ctx.fillStyle = "rgba(249, 115, 22, 0.35)";
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, pr.r + 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f97316";
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (!boss || !boss.alive) return;
+
+    // Mini-boss body (Misty Guardian giant beetle)
+    ctx.save();
+    ctx.translate(boss.x, boss.y);
+
+    ctx.fillStyle = boss.hitFlash > 0 ? "#fef08a" : "#581c87";
+    ctx.strokeStyle = "#e879f9";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, boss.r, Math.PI, 0);
+    ctx.lineTo(boss.r, 18);
+    ctx.lineTo(-boss.r, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing eyes
+    const dir = boss.vx >= 0 ? 1 : -1;
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(dir * 12, -6, 6, 0, Math.PI * 2);
+    ctx.arc(dir * 23, -4, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Boss Health Bar at top center
+    const barW = 280;
+    const barH = 16;
+    const barX = (W - barW) / 2;
+    const barY = 26;
+    const ratio = boss.hp / boss.maxHp;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+    ctx.strokeStyle = "rgba(232, 121, 249, 0.8)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = ratio > 0.4 ? "#a855f7" : "#ef4444";
+    ctx.beginPath();
+    ctx.roundRect(barX + 2, barY + 2, Math.max(0, (barW - 4) * ratio), barH - 4, 6);
+    ctx.fill();
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "900 12px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`MISTY GUARDIAN  ${boss.hp}/${boss.maxHp}`, W / 2, barY - 7);
+    ctx.restore();
+  }
+
   function draw() {
     drawJungleBackground();
+    drawBossAndProjectiles();
     drawTongue();
     drawBugs();
     drawChameleon();
