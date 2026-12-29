@@ -189,6 +189,18 @@
     { x: 605, y: GROUND_Y - 42, w: 52, h: 42 },
     { x: 805, y: GROUND_Y - 34, w: 44, h: 34 }
   ];
+  const LEVEL1_COLLECTIBLES_TEMPLATE = [
+    { x: 220, y: GROUND_Y - 26, type: "coin", value: 20 },
+    { x: 300, y: 355, type: "coin", value: 20 },
+    { x: 360, y: 355, type: "coin", value: 20 },
+    { x: 520, y: 290, type: "coin", value: 20 },
+    { x: 585, y: 290, type: "gem", value: 50 },
+    { x: 750, y: 230, type: "coin", value: 20 },
+    { x: 805, y: 230, type: "gem", value: 50 },
+    { x: 485, y: GROUND_Y - 26, type: "coin", value: 20 },
+    { x: 720, y: GROUND_Y - 26, type: "coin", value: 20 }
+  ];
+  let collectibles = [];
   let tongue = { active: false, phase: "out", progress: 0, tx: 0, ty: 0, targetBug: null };
   let bugs = [];
   let particles = [];
@@ -260,6 +272,9 @@
     chameleon.vy = 0;
     chameleon.onGround = true;
     chameleon.invuln = 0;
+    collectibles = idx === 0
+      ? LEVEL1_COLLECTIBLES_TEMPLATE.map((c, i) => ({ ...c, phase: i * 0.7 }))
+      : [];
     spawnTimer = 0.5;
     initFireflies(LEVELS[idx].fireflies);
     hideOverlays();
@@ -511,6 +526,29 @@
             return;
           }
           break;
+        }
+      }
+    }
+
+    // Collectible coins & gems (Level 1)
+    if (levelIndex === 0) {
+      for (let i = collectibles.length - 1; i >= 0; i--) {
+        const item = collectibles[i];
+        const bobY = item.y + Math.sin(time * 4 + item.phase) * 5;
+        const dist = Math.hypot(chameleon.x - item.x, chameleon.y - bobY);
+        if (dist < 42) {
+          score += item.value;
+          const isGem = item.type === "gem";
+          addParticles(item.x, bobY, isGem ? "#6ee7b7" : "#fde047", isGem ? 16 : 10);
+          addPopup(
+            item.x,
+            bobY - 16,
+            isGem ? `+${item.value} GEM!` : `+${item.value}`,
+            isGem ? "#34d399" : "#facc15"
+          );
+          playTone(isGem ? 740 : 620, 0.12, "sine", 0.08, isGem ? 1120 : 880);
+          collectibles.splice(i, 1);
+          updateHUD();
         }
       }
     }
@@ -771,6 +809,50 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Coins & collectible gems
+    for (const item of collectibles) {
+      const bobY = item.y + Math.sin(time * 4 + item.phase) * 5;
+      ctx.save();
+      ctx.translate(item.x, bobY);
+      if (item.type === "coin") {
+        ctx.fillStyle = "rgba(250, 204, 21, 0.28)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fef9c3";
+        ctx.beginPath();
+        ctx.arc(-3, -3, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "rgba(52, 211, 153, 0.3)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#10b981";
+        ctx.strokeStyle = "#a7f3d0";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -13);
+        ctx.lineTo(11, 0);
+        ctx.lineTo(0, 13);
+        ctx.lineTo(-11, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
