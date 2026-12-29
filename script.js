@@ -203,6 +203,57 @@
     { x: 485, y: GROUND_Y - 26, type: "coin", value: 20 },
     { x: 720, y: GROUND_Y - 26, type: "coin", value: 20 }
   ];
+  const LEVEL2_PLATFORMS = [
+    { x: 180, y: 400, w: 120, h: 18 },
+    { x: 350, y: 335, w: 125, h: 18 },
+    { x: 525, y: 270, w: 115, h: 18 },
+    { x: 690, y: 330, w: 120, h: 18 },
+    { x: 800, y: 245, w: 115, h: 18 }
+  ];
+  const LEVEL2_OBSTACLES = [
+    { x: 265, y: GROUND_Y - 38, w: 46, h: 38 },
+    { x: 420, y: GROUND_Y - 46, w: 50, h: 46 },
+    { x: 575, y: GROUND_Y - 42, w: 52, h: 42 },
+    { x: 735, y: GROUND_Y - 46, w: 50, h: 46 }
+  ];
+  const LEVEL2_COLLECTIBLES_TEMPLATE = [
+    { x: 235, y: 365, type: "coin", value: 20 },
+    { x: 410, y: 300, type: "coin", value: 20 },
+    { x: 580, y: 235, type: "gem", value: 50 },
+    { x: 748, y: 295, type: "coin", value: 20 },
+    { x: 855, y: 210, type: "gem", value: 50 },
+    { x: 345, y: GROUND_Y - 26, type: "coin", value: 20 },
+    { x: 660, y: GROUND_Y - 26, type: "coin", value: 20 }
+  ];
+  const LEVEL2_ENEMIES_TEMPLATE = [
+    { x: 330, y: GROUND_Y - 22, minX: 315, maxX: 412, vx: 120, r: 20 },
+    { x: 500, y: GROUND_Y - 22, minX: 475, maxX: 568, vx: -135, r: 20 },
+    { x: 675, y: GROUND_Y - 22, minX: 632, maxX: 728, vx: 145, r: 20 }
+  ];
+  const LEVEL2_FINISH = { x: 865, y: 196, r: 30 };
+
+  function getCourse(idx) {
+    if (idx === 0) {
+      return {
+        platforms: LEVEL1_PLATFORMS,
+        obstacles: LEVEL1_OBSTACLES,
+        collectibles: LEVEL1_COLLECTIBLES_TEMPLATE,
+        enemies: LEVEL1_ENEMIES_TEMPLATE,
+        finish: LEVEL1_FINISH
+      };
+    }
+    if (idx === 1) {
+      return {
+        platforms: LEVEL2_PLATFORMS,
+        obstacles: LEVEL2_OBSTACLES,
+        collectibles: LEVEL2_COLLECTIBLES_TEMPLATE,
+        enemies: LEVEL2_ENEMIES_TEMPLATE,
+        finish: LEVEL2_FINISH
+      };
+    }
+    return null;
+  }
+
   let collectibles = [];
   const LEVEL1_ENEMIES_TEMPLATE = [
     { x: 430, y: GROUND_Y - 22, minX: 398, maxX: 580, vx: 85, r: 20 },
@@ -283,11 +334,12 @@
     chameleon.vy = 0;
     chameleon.onGround = true;
     chameleon.invuln = 0;
-    collectibles = idx === 0
-      ? LEVEL1_COLLECTIBLES_TEMPLATE.map((c, i) => ({ ...c, phase: i * 0.7 }))
+    const course = getCourse(idx);
+    collectibles = course
+      ? course.collectibles.map((c, i) => ({ ...c, phase: i * 0.7 }))
       : [];
-    enemies = idx === 0
-      ? LEVEL1_ENEMIES_TEMPLATE.map((e) => ({ ...e }))
+    enemies = course
+      ? course.enemies.map((e) => ({ ...e }))
       : [];
     spawnTimer = 0.5;
     initFireflies(LEVELS[idx].fireflies);
@@ -494,8 +546,9 @@
     const playerRight = chameleon.x + 30;
     const playerBottom = chameleon.y + 40;
 
-    if (levelIndex === 0 && chameleon.vy >= 0) {
-      for (const p of LEVEL1_PLATFORMS) {
+    const course = getCourse(levelIndex);
+    if (course && chameleon.vy >= 0) {
+      for (const p of course.platforms) {
         if (
           playerRight > p.x &&
           playerLeft < p.x + p.w &&
@@ -519,11 +572,11 @@
     // Invulnerability timer
     if (chameleon.invuln > 0) chameleon.invuln = Math.max(0, chameleon.invuln - dt);
 
-    // Obstacle collision detection (Level 1)
-    if (levelIndex === 0 && chameleon.invuln <= 0) {
+    // Obstacle collision detection
+    if (course && chameleon.invuln <= 0) {
       const pTop = chameleon.y - 24;
       const pBot = chameleon.y + 38;
-      for (const o of LEVEL1_OBSTACLES) {
+      for (const o of course.obstacles) {
         if (
           playerRight > o.x &&
           playerLeft < o.x + o.w &&
@@ -547,8 +600,8 @@
       }
     }
 
-    // Collectible coins & gems (Level 1)
-    if (levelIndex === 0) {
+    // Collectible coins & gems
+    if (course) {
       for (let i = collectibles.length - 1; i >= 0; i--) {
         const item = collectibles[i];
         const bobY = item.y + Math.sin(time * 4 + item.phase) * 5;
@@ -570,8 +623,8 @@
       }
     }
 
-    // Patrolling enemies (Level 1) — reduce 1 life when hit
-    if (levelIndex === 0) {
+    // Patrolling enemies — reduce 1 life when hit
+    if (course) {
       for (const e of enemies) {
         e.x += e.vx * dt;
         if (e.x <= e.minX) {
@@ -601,11 +654,11 @@
       }
     }
 
-    // Level 1 Finish Point collision — show Level Completed!
-    if (levelIndex === 0) {
-      const fDist = Math.hypot(chameleon.x - LEVEL1_FINISH.x, chameleon.y - LEVEL1_FINISH.y);
-      if (fDist < LEVEL1_FINISH.r + 28) {
-        addParticles(LEVEL1_FINISH.x, LEVEL1_FINISH.y, "#fde047", 28);
+    // Finish Point collision — show Level Completed!
+    if (course) {
+      const fDist = Math.hypot(chameleon.x - course.finish.x, chameleon.y - course.finish.y);
+      if (fDist < course.finish.r + 28) {
+        addParticles(course.finish.x, course.finish.y, "#fde047", 28);
         playTone(587, 0.16, "triangle", 0.1, 880);
         completeLevel();
         return;
@@ -815,9 +868,10 @@
     // Winding colorful jungle tube across the scene
     drawWindingTube();
 
-    // Level 1 ground floor, platforms & obstacles
-    if (levelIndex === 0) {
-      drawLevel1Course();
+    // Ground floor, platforms, obstacles, collectibles, enemies & finish
+    const course = getCourse(levelIndex);
+    if (course) {
+      drawCourse(course);
     }
 
     // Moss highlight on branch
@@ -834,27 +888,27 @@
     drawCornerLeaf(W - 25, 22, 2.75, 1.05, "#14532d");
   }
 
-  function drawLevel1Course() {
+  function drawCourse(course) {
     // Ground floor strip
-    ctx.fillStyle = "#1e3a29";
+    ctx.fillStyle = levelIndex === 1 ? "#0b3b3c" : "#1e3a29";
     ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-    ctx.fillStyle = "#4ade80";
+    ctx.fillStyle = levelIndex === 1 ? "#2dd4bf" : "#4ade80";
     ctx.fillRect(0, GROUND_Y, W, 6);
 
     // Platforms
-    for (const p of LEVEL1_PLATFORMS) {
-      ctx.fillStyle = "#5c3a21";
+    for (const p of course.platforms) {
+      ctx.fillStyle = levelIndex === 1 ? "#334155" : "#5c3a21";
       ctx.beginPath();
       ctx.roundRect(p.x, p.y, p.w, p.h, 8);
       ctx.fill();
-      ctx.fillStyle = "#4ade80";
+      ctx.fillStyle = levelIndex === 1 ? "#2dd4bf" : "#4ade80";
       ctx.beginPath();
       ctx.roundRect(p.x + 2, p.y, p.w - 4, 6, 4);
       ctx.fill();
     }
 
     // Spiky jungle rock obstacles
-    for (const o of LEVEL1_OBSTACLES) {
+    for (const o of course.obstacles) {
       ctx.save();
       ctx.fillStyle = "#475569";
       ctx.strokeStyle = "#f87171";
@@ -959,25 +1013,26 @@
       ctx.restore();
     }
 
-    // Level 1 Finish Point (glowing golden portal + flag)
+    // Finish Point (glowing golden portal)
+    const fin = course.finish;
     const pulse = 1 + Math.sin(time * 4.5) * 0.1;
     ctx.save();
-    ctx.translate(LEVEL1_FINISH.x, LEVEL1_FINISH.y);
+    ctx.translate(fin.x, fin.y);
     ctx.scale(pulse, pulse);
 
-    const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, LEVEL1_FINISH.r + 18);
+    const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, fin.r + 18);
     glow.addColorStop(0, "rgba(250, 204, 21, 0.8)");
     glow.addColorStop(1, "rgba(250, 204, 21, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(0, 0, LEVEL1_FINISH.r + 18, 0, Math.PI * 2);
+    ctx.arc(0, 0, fin.r + 18, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = "#fde047";
     ctx.lineWidth = 4;
     ctx.fillStyle = "rgba(22, 163, 74, 0.72)";
     ctx.beginPath();
-    ctx.arc(0, 0, LEVEL1_FINISH.r - 4, 0, Math.PI * 2);
+    ctx.arc(0, 0, fin.r - 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
