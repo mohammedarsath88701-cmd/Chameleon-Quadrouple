@@ -159,18 +159,36 @@
   let time = 0;
   let lastTs = 0;
 
+  const GROUND_Y = 492;
+  const GRAVITY = 1350;
+  const JUMP_FORCE = -590;
+
   let mouse = { x: W * 0.65, y: H * 0.35 };
   let keys = {};
   let chameleon = {
-    x: 185,
-    y: 405,
+    x: 165,
+    y: GROUND_Y - 40,
     vx: 0,
     vy: 0,
     pulse: 0,
     accel: 1600,
     maxSpeed: 290,
-    friction: 0.86
+    friction: 0.86,
+    onGround: true,
+    invuln: 0
   };
+
+  // Level 1 platforms & obstacles
+  const LEVEL1_PLATFORMS = [
+    { x: 250, y: 390, w: 150, h: 18 },
+    { x: 470, y: 325, w: 165, h: 18 },
+    { x: 700, y: 265, w: 150, h: 18 }
+  ];
+  const LEVEL1_OBSTACLES = [
+    { x: 345, y: GROUND_Y - 34, w: 46, h: 34 },
+    { x: 605, y: GROUND_Y - 42, w: 52, h: 42 },
+    { x: 805, y: GROUND_Y - 34, w: 44, h: 34 }
+  ];
   let tongue = { active: false, phase: "out", progress: 0, tx: 0, ty: 0, targetBug: null };
   let bugs = [];
   let particles = [];
@@ -236,6 +254,12 @@
     particles = [];
     popups = [];
     tongue.active = false;
+    chameleon.x = 165;
+    chameleon.y = GROUND_Y - 40;
+    chameleon.vx = 0;
+    chameleon.vy = 0;
+    chameleon.onGround = true;
+    chameleon.invuln = 0;
     spawnTimer = 0.5;
     initFireflies(LEVELS[idx].fireflies);
     hideOverlays();
@@ -399,43 +423,97 @@
 
     if (mode !== "playing") return;
 
-    // Smooth keyboard movement for player character (Arrow keys / WASD)
+    // Horizontal movement (Arrow keys / WASD)
     let dx = 0;
-    let dy = 0;
     if (keys["ArrowLeft"] || keys["a"] || keys["A"]) dx -= 1;
     if (keys["ArrowRight"] || keys["d"] || keys["D"]) dx += 1;
-    if (keys["ArrowUp"] || keys["w"] || keys["W"]) dy -= 1;
-    if (keys["ArrowDown"] || keys["s"] || keys["S"]) dy += 1;
 
-    if (dx !== 0 || dy !== 0) {
-      const len = Math.hypot(dx, dy);
-      chameleon.vx += (dx / len) * chameleon.accel * dt;
-      chameleon.vy += (dy / len) * chameleon.accel * dt;
+    if (dx !== 0) {
+      chameleon.vx += dx * chameleon.accel * dt;
     } else {
       const damp = Math.pow(chameleon.friction, dt * 60);
       chameleon.vx *= damp;
-      chameleon.vy *= damp;
+    }
+    chameleon.vx = Math.max(-chameleon.maxSpeed, Math.min(chameleon.maxSpeed, chameleon.vx));
+
+    // Jump with Space / ArrowUp / W
+    if (chameleon.onGround && (keys[" "] || keys["ArrowUp"] || keys["w"] || keys["W"])) {
+      chameleon.vy = JUMP_FORCE;
+      chameleon.onGround = false;
+      playTone(360, 0.12, "sine", 0.06, 620);
     }
 
-    // Clamp max speed
-    const spd = Math.hypot(chameleon.vx, chameleon.vy);
-    if (spd > chameleon.maxSpeed) {
-      chameleon.vx = (chameleon.vx / spd) * chameleon.maxSpeed;
-      chameleon.vy = (chameleon.vy / spd) * chameleon.maxSpeed;
-    }
-
+    // Gravity
+    const prevBottom = chameleon.y + 40;
+    chameleon.vy += GRAVITY * dt;
     chameleon.x += chameleon.vx * dt;
     chameleon.y += chameleon.vy * dt;
 
-    // Screen boundary limits
+    // Screen horizontal limits
     const minX = 72;
     const maxX = W - 88;
-    const minY = 64;
-    const maxY = H - 82;
     if (chameleon.x < minX) { chameleon.x = minX; chameleon.vx = 0; }
     if (chameleon.x > maxX) { chameleon.x = maxX; chameleon.vx = 0; }
-    if (chameleon.y < minY) { chameleon.y = minY; chameleon.vy = 0; }
-    if (chameleon.y > maxY) { chameleon.y = maxY; chameleon.vy = 0; }
+    if (chameleon.y < 64) { chameleon.y = 64; chameleon.vy = 0; }
+
+    // Ground & platform collisions
+    chameleon.onGround = false;
+    const playerLeft = chameleon.x - 30;
+    const playerRight = chameleon.x + 30;
+    const playerBottom = chameleon.y + 40;
+
+    if (levelIndex === 0 && chameleon.vy >= 0) {
+      for (const p of LEVEL1_PLATFORMS) {
+        if (
+          playerRight > p.x &&
+          playerLeft < p.x + p.w &&
+          prevBottom <= p.y + 8 &&
+          playerBottom >= p.y
+        ) {
+          chameleon.y = p.y - 40;
+          chameleon.vy = 0;
+          chameleon.onGround = true;
+          break;
+        }
+      }
+    }
+
+    if (chameleon.y + 40 >= GROUND_Y) {
+      chameleon.y = GROUND_Y - 40;
+      chameleon.vy = 0;
+      chameleon.onGround = true;
+    }
+
+    // Invulnerability timer
+    if (chameleon.invuln > 0) chameleon.invuln = Math.max(0, chameleon.invuln - dt);
+
+    // Obstacle collision detection (Level 1)
+    if (levelIndex === 0 && chameleon.invuln <= 0) {
+      const pTop = chameleon.y - 24;
+      const pBot = chameleon.y + 38;
+      for (const o of LEVEL1_OBSTACLES) {
+        if (
+          playerRight > o.x &&
+          playerLeft < o.x + o.w &&
+          pBot > o.y &&
+          pTop < o.y + o.h
+        ) {
+          lives--;
+          combo = 1;
+          chameleon.invuln = 1.25;
+          chameleon.vy = -340;
+          addParticles(chameleon.x, chameleon.y + 10, "#fca5a5", 16);
+          addPopup(chameleon.x, chameleon.y - 36, "OUCH!", "#f87171");
+          playTone(180, 0.22, "sawtooth", 0.09, 95);
+          updateHUD();
+          if (lives <= 0) {
+            gameOver();
+            return;
+          }
+          break;
+        }
+      }
+    }
 
     // Spawn bugs
     spawnTimer -= dt;
@@ -640,6 +718,11 @@
     // Winding colorful jungle tube across the scene
     drawWindingTube();
 
+    // Level 1 ground floor, platforms & obstacles
+    if (levelIndex === 0) {
+      drawLevel1Course();
+    }
+
     // Moss highlight on branch
     ctx.fillStyle = lvl.moss;
     ctx.globalAlpha = 0.55;
@@ -652,6 +735,44 @@
     // Corner tropical leaf framing
     drawCornerLeaf(20, 18, 0.35, 1.0, "#166534");
     drawCornerLeaf(W - 25, 22, 2.75, 1.05, "#14532d");
+  }
+
+  function drawLevel1Course() {
+    // Ground floor strip
+    ctx.fillStyle = "#1e3a29";
+    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    ctx.fillStyle = "#4ade80";
+    ctx.fillRect(0, GROUND_Y, W, 6);
+
+    // Platforms
+    for (const p of LEVEL1_PLATFORMS) {
+      ctx.fillStyle = "#5c3a21";
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, p.w, p.h, 8);
+      ctx.fill();
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.roundRect(p.x + 2, p.y, p.w - 4, 6, 4);
+      ctx.fill();
+    }
+
+    // Spiky jungle rock obstacles
+    for (const o of LEVEL1_OBSTACLES) {
+      ctx.save();
+      ctx.fillStyle = "#475569";
+      ctx.strokeStyle = "#f87171";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y + o.h);
+      ctx.lineTo(o.x + o.w * 0.25, o.y + 6);
+      ctx.lineTo(o.x + o.w * 0.5, o.y);
+      ctx.lineTo(o.x + o.w * 0.78, o.y + 8);
+      ctx.lineTo(o.x + o.w, o.y + o.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawWindingTube() {
@@ -713,6 +834,9 @@
     const scale = 1 + chameleon.pulse * 0.08;
 
     ctx.save();
+    if (chameleon.invuln > 0 && Math.floor(chameleon.invuln * 14) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
     ctx.translate(x, y + bounce);
     ctx.scale(scale, scale);
 
@@ -929,7 +1053,7 @@
 
   window.addEventListener("keydown", (e) => {
     keys[e.key] = true;
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+    if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
     }
     if (e.key === "1") setActiveColor(0);
