@@ -34,6 +34,7 @@
   const levelTitle = document.getElementById("levelTitle");
   const levelSubtitle = document.getElementById("levelSubtitle");
   const levelScore = document.getElementById("levelScore");
+  const levelTime = document.getElementById("levelTime");
   const levelCombo = document.getElementById("levelCombo");
 
   const endBadge = document.getElementById("endBadge");
@@ -157,6 +158,7 @@
   let maxCombo = 1;
   let colorIndex = 0;
   let spawnTimer = 0;
+  let levelElapsed = 0;
   let time = 0;
   let lastTs = 0;
 
@@ -270,6 +272,7 @@
   function startLevel(idx) {
     levelIndex = idx;
     caughtInLevel = 0;
+    levelElapsed = 0;
     bugs = [];
     particles = [];
     popups = [];
@@ -411,6 +414,7 @@
       levelTitle.textContent = `${lvl.name} Conquered!`;
       levelSubtitle.textContent = lvl.nextHint;
       levelScore.textContent = score;
+      levelTime.textContent = `${levelElapsed.toFixed(1)}s`;
       levelCombo.textContent = `x${maxCombo}`;
       levelOverlay.classList.add("active");
       playTone(523, 0.16, "triangle", 0.1, 784);
@@ -448,6 +452,8 @@
     }
 
     if (mode !== "playing") return;
+
+    levelElapsed += dt;
 
     // Horizontal movement (Arrow keys / WASD)
     let dx = 0;
