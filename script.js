@@ -1,0 +1,847 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // UI elements
+  const levelDisplay = document.getElementById("levelDisplay");
+  const scoreDisplay = document.getElementById("scoreDisplay");
+  const goalDisplay = document.getElementById("goalDisplay");
+  const comboDisplay = document.getElementById("comboDisplay");
+  const comboPill = document.getElementById("comboPill");
+  const heartsDisplay = document.getElementById("heartsDisplay");
+  const muteBtn = document.getElementById("muteBtn");
+
+  const startOverlay = document.getElementById("startOverlay");
+  const levelOverlay = document.getElementById("levelOverlay");
+  const endOverlay = document.getElementById("endOverlay");
+
+  const startBtn = document.getElementById("startBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const restartBtn = document.getElementById("restartBtn");
+
+  const levelBadge = document.getElementById("levelBadge");
+  const levelTitle = document.getElementById("levelTitle");
+  const levelSubtitle = document.getElementById("levelSubtitle");
+  const levelScore = document.getElementById("levelScore");
+  const levelCombo = document.getElementById("levelCombo");
+
+  const endBadge = document.getElementById("endBadge");
+  const endTitle = document.getElementById("endTitle");
+  const endSubtitle = document.getElementById("endSubtitle");
+  const endScore = document.getElementById("endScore");
+  const endLevel = document.getElementById("endLevel");
+
+  const colorButtons = [...document.querySelectorAll(".color-btn")];
+
+  // 4 Chameleon Quadrouple colors
+  const COLORS = [
+    { name: "Emerald", main: "#22c55e", dark: "#15803d", light: "#86efac", glow: "rgba(74, 222, 128, 0.55)" },
+    { name: "Ruby", main: "#ef4444", dark: "#991b1b", light: "#fca5a5", glow: "rgba(248, 113, 113, 0.55)" },
+    { name: "Amber", main: "#f59e0b", dark: "#b45309", light: "#fde68a", glow: "rgba(251, 191, 36, 0.55)" },
+    { name: "Sapphire", main: "#3b82f6", dark: "#1d4ed8", light: "#93c5fd", glow: "rgba(96, 165, 250, 0.55)" }
+  ];
+
+  // 3 Distinct Jungle Levels
+  const LEVELS = [
+    {
+      num: 1,
+      name: "Sunlit Canopy",
+      nextHint: "Next up: Misty Waterfall — bugs fly faster and weave!",
+      goal: 10,
+      spawnInterval: 1.55,
+      bugSpeed: [62, 105],
+      maxBugs: 5,
+      zigzag: 18,
+      skyTop: "#134e3a",
+      skyMid: "#1e6f4f",
+      skyBot: "#2c8a56",
+      hillFar: "#14532d",
+      hillMid: "#0f3f26",
+      mist: "rgba(254, 249, 195, 0.12)",
+      sunrays: true,
+      fireflies: 12,
+      branchTop: "#5c3a21",
+      branchBot: "#3b2314",
+      moss: "#4ade80"
+    },
+    {
+      num: 2,
+      name: "Misty Waterfall",
+      nextHint: "Final stage: Bioluminescent Night — full jungle rush!",
+      goal: 15,
+      spawnInterval: 1.25,
+      bugSpeed: [85, 138],
+      maxBugs: 6,
+      zigzag: 36,
+      skyTop: "#0f3b4c",
+      skyMid: "#155e75",
+      skyBot: "#0e7490",
+      hillFar: "#0b3b3c",
+      hillMid: "#082f31",
+      mist: "rgba(186, 230, 253, 0.16)",
+      sunrays: true,
+      waterfall: true,
+      fireflies: 18,
+      branchTop: "#4b382a",
+      branchBot: "#2e2017",
+      moss: "#2dd4bf"
+    },
+    {
+      num: 3,
+      name: "Bioluminescent Night",
+      nextHint: "You mastered all 3 jungle levels!",
+      goal: 20,
+      spawnInterval: 0.98,
+      bugSpeed: [108, 165],
+      maxBugs: 7,
+      zigzag: 52,
+      skyTop: "#0b1026",
+      skyMid: "#1a1f4a",
+      skyBot: "#0f2e3a",
+      hillFar: "#0c1f29",
+      hillMid: "#07151c",
+      mist: "rgba(167, 139, 250, 0.14)",
+      sunrays: false,
+      waterfall: true,
+      fireflies: 34,
+      branchTop: "#3d2c3b",
+      branchBot: "#221622",
+      moss: "#34d399"
+    }
+  ];
+
+  // Simple Web Audio synth (no external files)
+  let audioCtx = null;
+  let muted = false;
+
+  function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null) {
+    if (muted) return;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  // Game state
+  let mode = "menu"; // menu | playing | levelclear | gameover | victory
+  let levelIndex = 0;
+  let score = 0;
+  let caughtInLevel = 0;
+  let lives = 3;
+  let combo = 1;
+  let maxCombo = 1;
+  let colorIndex = 0;
+  let spawnTimer = 0;
+  let time = 0;
+  let lastTs = 0;
+
+  let mouse = { x: W * 0.65, y: H * 0.35 };
+  let chameleon = { x: 185, y: 405, pulse: 0 };
+  let tongue = { active: false, phase: "out", progress: 0, tx: 0, ty: 0, targetBug: null };
+  let bugs = [];
+  let particles = [];
+  let popups = [];
+  let fireflies = [];
+
+  function initFireflies(count) {
+    fireflies = Array.from({ length: count }, () => ({
+      x: Math.random() * W,
+      y: 40 + Math.random() * (H - 120),
+      r: 1.8 + Math.random() * 2.8,
+      speed: 10 + Math.random() * 22,
+      phase: Math.random() * Math.PI * 2
+    }));
+  }
+
+  initFireflies(LEVELS[0].fireflies);
+
+  function setActiveColor(idx) {
+    colorIndex = idx;
+    chameleon.pulse = 1;
+    colorButtons.forEach((btn, i) => btn.classList.toggle("active", i === idx));
+    playTone(320 + idx * 90, 0.08, "triangle", 0.05);
+  }
+
+  function updateHUD() {
+    const lvl = LEVELS[levelIndex];
+    levelDisplay.textContent = `${lvl.num} / ${LEVELS.length}`;
+    scoreDisplay.textContent = score;
+    goalDisplay.textContent = `${caughtInLevel} / ${lvl.goal}`;
+    comboDisplay.textContent = `x${combo}`;
+    comboPill.classList.toggle("hot", combo >= 3);
+    heartsDisplay.textContent = "❤️".repeat(Math.max(0, lives)) + "🖤".repeat(Math.max(0, 3 - lives));
+  }
+
+  function hideOverlays() {
+    startOverlay.classList.remove("active");
+    levelOverlay.classList.remove("active");
+    endOverlay.classList.remove("active");
+  }
+
+  function startLevel(idx) {
+    levelIndex = idx;
+    caughtInLevel = 0;
+    bugs = [];
+    particles = [];
+    popups = [];
+    tongue.active = false;
+    spawnTimer = 0.5;
+    initFireflies(LEVELS[idx].fireflies);
+    hideOverlays();
+    mode = "playing";
+    updateHUD();
+  }
+
+  function startNewGame() {
+    score = 0;
+    lives = 3;
+    combo = 1;
+    maxCombo = 1;
+    setActiveColor(0);
+    startLevel(0);
+  }
+
+  function spawnBug() {
+    const lvl = LEVELS[levelIndex];
+    if (bugs.length >= lvl.maxBugs) return;
+    const fromRight = Math.random() > 0.18;
+    const colorIdx = Math.floor(Math.random() * COLORS.length);
+    const speed = lvl.bugSpeed[0] + Math.random() * (lvl.bugSpeed[1] - lvl.bugSpeed[0]);
+    const y = 70 + Math.random() * 270;
+    bugs.push({
+      x: fromRight ? W + 34 : -34,
+      y,
+      baseY: y,
+      vx: fromRight ? -speed : speed,
+      radius: 22,
+      colorIdx,
+      flapPhase: Math.random() * Math.PI * 2,
+      amp: 12 + Math.random() * lvl.zigzag,
+      freq: 2.2 + Math.random() * 2.2,
+      caught: false
+    });
+  }
+
+  function addParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 190;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r: 3 + Math.random() * 4.5,
+        color,
+        life: 0.45 + Math.random() * 0.3,
+        maxLife: 0.75
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color = "#fde047") {
+    popups.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+  }
+
+  function getMouthPos() {
+    return { x: chameleon.x + 56, y: chameleon.y - 28 };
+  }
+
+  function shootTongue(x, y) {
+    if (mode !== "playing" || tongue.active) return;
+
+    // Check if clicking near a bug for generous aim assist
+    let hit = null;
+    let bestDist = 52;
+    for (const bug of bugs) {
+      if (bug.caught) continue;
+      const d = Math.hypot(bug.x - x, bug.y - y);
+      if (d < bestDist) {
+        bestDist = d;
+        hit = bug;
+      }
+    }
+
+    tongue = {
+      active: true,
+      phase: "out",
+      progress: 0,
+      tx: hit ? hit.x : x,
+      ty: hit ? hit.y : y,
+      targetBug: hit
+    };
+    playTone(540, 0.08, "sine", 0.06, 820);
+  }
+
+  function handleBugHit(bug) {
+    if (bug.colorIdx === colorIndex) {
+      const pts = 10 * combo;
+      score += pts;
+      caughtInLevel++;
+      combo = Math.min(4, combo + 1);
+      maxCombo = Math.max(maxCombo, combo);
+      addParticles(bug.x, bug.y, COLORS[bug.colorIdx].light, 18);
+      addPopup(bug.x, bug.y - 16, combo === 4 ? `+${pts} QUAD!` : `+${pts}`, COLORS[bug.colorIdx].light);
+      playTone(520 + combo * 100, 0.14, "sine", 0.09, 880 + combo * 80);
+
+      if (caughtInLevel >= LEVELS[levelIndex].goal) {
+        completeLevel();
+      }
+    } else {
+      lives--;
+      combo = 1;
+      addParticles(bug.x, bug.y, "#fca5a5", 16);
+      addPopup(bug.x, bug.y - 16, "WRONG COLOR!", "#f87171");
+      playTone(210, 0.22, "sawtooth", 0.08, 110);
+
+      if (lives <= 0) {
+        gameOver();
+      }
+    }
+    bugs = bugs.filter((b) => b !== bug);
+    updateHUD();
+  }
+
+  function completeLevel() {
+    const lvl = LEVELS[levelIndex];
+    if (levelIndex < LEVELS.length - 1) {
+      mode = "levelclear";
+      levelBadge.textContent = `LEVEL ${lvl.num} CLEAR`;
+      levelTitle.textContent = `${lvl.name} Conquered!`;
+      levelSubtitle.textContent = lvl.nextHint;
+      levelScore.textContent = score;
+      levelCombo.textContent = `x${maxCombo}`;
+      levelOverlay.classList.add("active");
+      playTone(523, 0.16, "triangle", 0.1, 784);
+    } else {
+      mode = "victory";
+      endBadge.textContent = "VICTORY!";
+      endTitle.textContent = "Jungle Champion!";
+      endSubtitle.textContent = "You conquered all 3 levels of Chameleon Quadrouple!";
+      endScore.textContent = score;
+      endLevel.textContent = "Level 3 Clear";
+      endOverlay.classList.add("active");
+      playTone(659, 0.25, "triangle", 0.12, 1046);
+    }
+  }
+
+  function gameOver() {
+    mode = "gameover";
+    endBadge.textContent = "GAME OVER";
+    endTitle.textContent = "Out of Lives!";
+    endSubtitle.textContent = "Match your chameleon's color before shooting a bug!";
+    endScore.textContent = score;
+    endLevel.textContent = `Level ${LEVELS[levelIndex].num}`;
+    endOverlay.classList.add("active");
+  }
+
+  function update(dt) {
+    time += dt;
+    if (chameleon.pulse > 0) chameleon.pulse = Math.max(0, chameleon.pulse - dt * 3);
+
+    // Fireflies always drift for living jungle feel
+    for (const f of fireflies) {
+      f.x -= f.speed * dt * 0.45;
+      f.y += Math.sin(time * 1.4 + f.phase) * 10 * dt;
+      if (f.x < -10) f.x = W + 10;
+    }
+
+    if (mode !== "playing") return;
+
+    // Spawn bugs
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnBug();
+      spawnTimer = LEVELS[levelIndex].spawnInterval * (0.78 + Math.random() * 0.45);
+    }
+
+    // Update bugs
+    for (let i = bugs.length - 1; i >= 0; i--) {
+      const b = bugs[i];
+      if (!b.caught) {
+        b.x += b.vx * dt;
+        b.y = b.baseY + Math.sin(time * b.freq + b.flapPhase) * b.amp;
+        b.flapPhase += dt * 16;
+      }
+      if (b.x < -60 || b.x > W + 60) {
+        bugs.splice(i, 1);
+      }
+    }
+
+    // Update tongue
+    if (tongue.active) {
+      const speed = 7.2;
+      if (tongue.phase === "out") {
+        if (tongue.targetBug && !bugs.includes(tongue.targetBug)) {
+          tongue.targetBug = null;
+        }
+        if (tongue.targetBug) {
+          tongue.tx = tongue.targetBug.x;
+          tongue.ty = tongue.targetBug.y;
+        }
+        tongue.progress += dt * speed;
+        if (tongue.progress >= 1) {
+          tongue.progress = 1;
+          tongue.phase = "in";
+          if (tongue.targetBug) {
+            tongue.targetBug.caught = true;
+          }
+        }
+      } else {
+        tongue.progress -= dt * speed * 1.15;
+        if (tongue.targetBug) {
+          const m = getMouthPos();
+          tongue.targetBug.x = m.x + (tongue.tx - m.x) * Math.max(0, tongue.progress);
+          tongue.targetBug.y = m.y + (tongue.ty - m.y) * Math.max(0, tongue.progress);
+        }
+        if (tongue.progress <= 0) {
+          tongue.active = false;
+          if (tongue.targetBug) {
+            handleBugHit(tongue.targetBug);
+            tongue.targetBug = null;
+          }
+        }
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 260 * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Popups
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.y -= 42 * dt;
+      pop.life -= dt;
+      if (pop.life <= 0) popups.splice(i, 1);
+    }
+  }
+
+  function drawJungleBackground() {
+    const lvl = LEVELS[levelIndex];
+
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, lvl.skyTop);
+    sky.addColorStop(0.55, lvl.skyMid);
+    sky.addColorStop(1, lvl.skyBot);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Sunbeams / moonlight rays
+    if (lvl.sunrays) {
+      ctx.save();
+      for (let i = 0; i < 4; i++) {
+        const rx = 140 + i * 210 + Math.sin(time * 0.35 + i) * 18;
+        const grad = ctx.createLinearGradient(rx, 0, rx + 90, H);
+        grad.addColorStop(0, "rgba(254, 240, 138, 0.14)");
+        grad.addColorStop(1, "rgba(254, 240, 138, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(rx, 0);
+        ctx.lineTo(rx + 95, 0);
+        ctx.lineTo(rx + 230, H);
+        ctx.lineTo(rx + 85, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Optional distant waterfall (Levels 2 & 3)
+    if (lvl.waterfall) {
+      ctx.save();
+      const wfGrad = ctx.createLinearGradient(620, 120, 620, 480);
+      wfGrad.addColorStop(0, "rgba(186, 230, 253, 0.36)");
+      wfGrad.addColorStop(1, "rgba(56, 189, 248, 0.12)");
+      ctx.fillStyle = wfGrad;
+      ctx.fillRect(640, 160, 72, 340);
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      for (let i = 0; i < 6; i++) {
+        const sy = 160 + ((time * 95 + i * 58) % 320);
+        ctx.fillRect(648 + (i % 3) * 18, sy, 8, 28);
+      }
+      ctx.restore();
+    }
+
+    // Far canopy hills
+    ctx.fillStyle = lvl.hillFar;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, 320);
+    for (let x = 0; x <= W; x += 60) {
+      ctx.lineTo(x, 305 + Math.sin(x * 0.011 + 1.2) * 32);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mid jungle silhouettes & trunks
+    ctx.fillStyle = lvl.hillMid;
+    const trunks = [75, 290, 520, 790, 910];
+    for (const tx of trunks) {
+      ctx.fillRect(tx, 90, 34, H - 90);
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, 415);
+    for (let x = 0; x <= W; x += 50) {
+      ctx.lineTo(x, 405 + Math.sin(x * 0.016 + 0.4) * 26);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mist layer
+    const mist = ctx.createLinearGradient(0, 290, 0, H);
+    mist.addColorStop(0, "rgba(255,255,255,0)");
+    mist.addColorStop(1, lvl.mist);
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, 290, W, H - 290);
+
+    // Hanging swaying vines
+    ctx.strokeStyle = lvl.num === 3 ? "#134e4a" : "#15803d";
+    ctx.lineWidth = 4;
+    const vineXs = [130, 360, 580, 845];
+    vineXs.forEach((vx, idx) => {
+      const sway = Math.sin(time * 0.9 + idx * 1.3) * 14;
+      const len = 135 + (idx % 2) * 75;
+      ctx.beginPath();
+      ctx.moveTo(vx, 0);
+      ctx.quadraticCurveTo(vx + sway * 0.6, len * 0.5, vx + sway, len);
+      ctx.stroke();
+
+      // Small leaves on vine
+      ctx.fillStyle = lvl.moss;
+      ctx.beginPath();
+      ctx.ellipse(vx + sway, len, 10, 5, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Fireflies / glowing pollen
+    for (const f of fireflies) {
+      const alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(time * 3 + f.phase));
+      ctx.fillStyle = lvl.num === 3
+        ? `rgba(167, 243, 208, ${alpha})`
+        : `rgba(254, 240, 138, ${alpha * 0.85})`;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Lush foreground mossy branch where chameleon sits
+    const brGrad = ctx.createLinearGradient(0, 420, 0, 495);
+    brGrad.addColorStop(0, lvl.branchTop);
+    brGrad.addColorStop(1, lvl.branchBot);
+    ctx.fillStyle = brGrad;
+    ctx.beginPath();
+    ctx.moveTo(-10, 448);
+    ctx.quadraticCurveTo(210, 422, 430, 466);
+    ctx.lineTo(430, 510);
+    ctx.quadraticCurveTo(210, 462, -10, 494);
+    ctx.closePath();
+    ctx.fill();
+
+    // Moss highlight on branch
+    ctx.fillStyle = lvl.moss;
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(150, 441, 105, 8, -0.04, 0, Math.PI * 2);
+    ctx.ellipse(295, 452, 60, 6, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Corner tropical leaf framing
+    drawCornerLeaf(20, 18, 0.35, 1.0, "#166534");
+    drawCornerLeaf(W - 25, 22, 2.75, 1.05, "#14532d");
+  }
+
+  function drawCornerLeaf(x, y, angle, scale, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + Math.sin(time * 0.7) * 0.03);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(85, -38, 165, 12);
+    ctx.quadraticCurveTo(85, 52, 0, 0);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(134, 239, 172, 0.3)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(75, 2, 148, 10);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawChameleon() {
+    const c = COLORS[colorIndex];
+    const x = chameleon.x;
+    const y = chameleon.y;
+    const bounce = Math.sin(time * 3.2) * 3;
+    const scale = 1 + chameleon.pulse * 0.08;
+
+    ctx.save();
+    ctx.translate(x, y + bounce);
+    ctx.scale(scale, scale);
+
+    // Subtle color glow aura
+    const aura = ctx.createRadialGradient(0, -10, 10, 0, -10, 92);
+    aura.addColorStop(0, c.glow);
+    aura.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -10, 92, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Curled tail
+    ctx.strokeStyle = c.dark;
+    ctx.lineWidth = 14;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-42, 6);
+    ctx.bezierCurveTo(-96, 10, -102, -38, -72, -44);
+    ctx.bezierCurveTo(-50, -48, -46, -22, -62, -18);
+    ctx.stroke();
+
+    // Legs gripping branch
+    ctx.strokeStyle = c.dark;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(-18, 22);
+    ctx.lineTo(-22, 42);
+    ctx.moveTo(22, 18);
+    ctx.lineTo(28, 38);
+    ctx.stroke();
+
+    // Body
+    ctx.fillStyle = c.main;
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 48, 30, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dorsal crest stripes
+    ctx.fillStyle = c.light;
+    for (let i = -32; i <= 18; i += 14) {
+      ctx.beginPath();
+      ctx.ellipse(i, -20 + Math.abs(i) * 0.08, 6, 10, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Belly highlight
+    ctx.fillStyle = c.light;
+    ctx.globalAlpha = 0.45;
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 34, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Head
+    ctx.fillStyle = c.main;
+    ctx.beginPath();
+    ctx.moveTo(28, -28);
+    ctx.quadraticCurveTo(64, -36, 70, -8);
+    ctx.quadraticCurveTo(62, 16, 28, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Helmet crest
+    ctx.fillStyle = c.dark;
+    ctx.beginPath();
+    ctx.moveTo(22, -26);
+    ctx.lineTo(42, -46);
+    ctx.lineTo(54, -22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Big rotating chameleon eye tracking cursor
+    const eyeX = 48;
+    const eyeY = -16;
+    const ang = Math.atan2(mouse.y - (y + eyeY), mouse.x - (x + eyeX));
+    ctx.fillStyle = c.light;
+    ctx.beginPath();
+    ctx.arc(eyeX, eyeY, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(eyeX, eyeY, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(eyeX + Math.cos(ang) * 3.5, eyeY + Math.sin(ang) * 3.5, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawTongue() {
+    if (!tongue.active) return;
+    const m = getMouthPos();
+    const ex = m.x + (tongue.tx - m.x) * tongue.progress;
+    const ey = m.y + (tongue.ty - m.y) * tongue.progress;
+
+    ctx.save();
+    ctx.strokeStyle = "#f472b6";
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(m.x, m.y);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+
+    ctx.fillStyle = "#ec4899";
+    ctx.beginPath();
+    ctx.arc(ex, ey, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBugs() {
+    for (const b of bugs) {
+      const c = COLORS[b.colorIdx];
+      const wing = Math.sin(b.flapPhase) * 9;
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+
+      // Glow ring
+      ctx.fillStyle = c.glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, b.radius + 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wings
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.beginPath();
+      ctx.ellipse(-6, -12 + wing * 0.35, 13, 8, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(6, -12 - wing * 0.35, 13, 8, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Body
+      ctx.fillStyle = c.main;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, b.radius - 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute eyes
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(-5, -2, 2.5, 0, Math.PI * 2);
+      ctx.arc(5, -2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  function drawParticlesAndPopups() {
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = "center";
+    ctx.font = "900 18px 'Segoe UI', system-ui, sans-serif";
+    for (const pop of popups) {
+      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+      ctx.strokeStyle = "rgba(0,0,0,0.65)";
+      ctx.lineWidth = 4;
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    drawJungleBackground();
+    drawTongue();
+    drawBugs();
+    drawChameleon();
+    drawParticlesAndPopups();
+  }
+
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Event listeners
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * W,
+      y: ((e.clientY - rect.top) / rect.height) * H
+    };
+  }
+
+  canvas.addEventListener("mousemove", (e) => {
+    mouse = getCanvasPos(e);
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const pos = getCanvasPos(e);
+    mouse = pos;
+    shootTongue(pos.x, pos.y);
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "1") setActiveColor(0);
+    else if (e.key === "2") setActiveColor(1);
+    else if (e.key === "3") setActiveColor(2);
+    else if (e.key === "4") setActiveColor(3);
+  });
+
+  colorButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setActiveColor(Number(btn.dataset.color));
+    });
+  });
+
+  startBtn.addEventListener("click", startNewGame);
+  nextLevelBtn.addEventListener("click", () => startLevel(levelIndex + 1));
+  restartBtn.addEventListener("click", startNewGame);
+
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+  });
+
+  updateHUD();
+  requestAnimationFrame(loop);
+})();

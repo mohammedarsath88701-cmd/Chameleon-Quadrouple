@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chameleon Quadrouple</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div class="game-shell">
+    <header class="hud" id="hud">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="label">LEVEL</span>
+          <span class="value" id="levelDisplay">1 / 3</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">SCORE</span>
+          <span class="value" id="scoreDisplay">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">GOAL</span>
+          <span class="value" id="goalDisplay">0 / 10</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill combo-pill" id="comboPill">
+          <span class="label">COMBO</span>
+          <span class="value" id="comboDisplay">x1</span>
+        </div>
+        <div class="hud-pill hearts-pill" aria-label="Lives">
+          <span id="heartsDisplay">❤️❤️❤️</span>
+        </div>
+        <button class="icon-btn" id="muteBtn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="960" height="580"></canvas>
+
+      <!-- Start Screen Overlay -->
+      <div class="overlay active" id="startOverlay">
+        <div class="overlay-card">
+          <div class="badge">2D JUNGLE ARCADE</div>
+          <h1 class="title">Chameleon <span>Quadrouple</span></h1>
+          <p class="subtitle">
+            Switch between <strong>4 vivid colors</strong> and zap matching jungle bugs across
+            <strong>3 wild levels</strong>!
+          </p>
+
+          <div class="legend">
+            <div class="legend-item"><span class="dot green"></span><kbd>1</kbd> Emerald</div>
+            <div class="legend-item"><span class="dot red"></span><kbd>2</kbd> Ruby</div>
+            <div class="legend-item"><span class="dot gold"></span><kbd>3</kbd> Amber</div>
+            <div class="legend-item"><span class="dot blue"></span><kbd>4</kbd> Sapphire</div>
+          </div>
+
+          <button class="btn-primary" id="startBtn">▶ Start Game</button>
+          <p class="hint">Click bugs to shoot tongue • Keys 1–4 or buttons below to morph</p>
+        </div>
+      </div>
+
+      <!-- Level Complete Overlay -->
+      <div class="overlay" id="levelOverlay">
+        <div class="overlay-card">
+          <div class="badge" id="levelBadge">LEVEL 1 CLEAR</div>
+          <h2 class="title-sm" id="levelTitle">Sunlit Canopy Conquered!</h2>
+          <p class="subtitle" id="levelSubtitle">Next up: Misty Waterfall — bugs move faster!</p>
+          <div class="stats-row">
+            <div class="stat">
+              <span class="stat-label">Score</span>
+              <span class="stat-value" id="levelScore">0</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Max Combo</span>
+              <span class="stat-value" id="levelCombo">x1</span>
+            </div>
+          </div>
+          <button class="btn-primary" id="nextLevelBtn">Next Level →</button>
+        </div>
+      </div>
+
+      <!-- Game Over / Victory Overlay -->
+      <div class="overlay" id="endOverlay">
+        <div class="overlay-card">
+          <div class="badge" id="endBadge">GAME OVER</div>
+          <h2 class="title-sm" id="endTitle">Out of Lives!</h2>
+          <p class="subtitle" id="endSubtitle">The jungle bugs got the best of you. Try again!</p>
+          <div class="stats-row">
+            <div class="stat">
+              <span class="stat-label">Final Score</span>
+              <span class="stat-value" id="endScore">0</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Reached</span>
+              <span class="stat-value" id="endLevel">Level 1</span>
+            </div>
+          </div>
+          <button class="btn-primary" id="restartBtn">↻ Play Again</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quadrouple Color Switcher -->
+    <footer class="controls-bar" id="controlsBar">
+      <button class="color-btn active" data-color="0" id="btnGreen">
+        <span class="orb green"></span>
+        <span class="btn-text">Emerald <kbd>1</kbd></span>
+      </button>
+      <button class="color-btn" data-color="1" id="btnRed">
+        <span class="orb red"></span>
+        <span class="btn-text">Ruby <kbd>2</kbd></span>
+      </button>
+      <button class="color-btn" data-color="2" id="btnGold">
+        <span class="orb gold"></span>
+        <span class="btn-text">Amber <kbd>3</kbd></span>
+      </button>
+      <button class="color-btn" data-color="3" id="btnBlue">
+        <span class="orb blue"></span>
+        <span class="btn-text">Sapphire <kbd>4</kbd></span>
+      </button>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
