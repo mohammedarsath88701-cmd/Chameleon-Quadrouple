@@ -259,7 +259,9 @@
     { x: 815, y: 275, type: "coin", value: 20 },
     { x: 878, y: 155, type: "gem", value: 50 },
     { x: 295, y: GROUND_Y - 26, type: "coin", value: 20 },
-    { x: 595, y: GROUND_Y - 26, type: "gem", value: 50 }
+    { x: 595, y: GROUND_Y - 26, type: "gem", value: 50 },
+    { x: 96, y: 150, type: "secret", value: 150 },
+    { x: 560, y: 118, type: "secret", value: 150 }
   ];
   const LEVEL3_ENEMIES_TEMPLATE = [
     { x: 290, y: GROUND_Y - 22, minX: 268, maxX: 358, vx: 165, r: 20 },
@@ -749,6 +751,10 @@
             addParticles(item.x, bobY, "#38bdf8", 18);
             addPopup(item.x, bobY - 18, "SHIELD ON!", "#38bdf8");
             playTone(420, 0.2, "sine", 0.09, 860);
+          } else if (item.type === "secret") {
+            addParticles(item.x, bobY, "#e879f9", 26);
+            addPopup(item.x, bobY - 20, `SECRET! +${item.value}`, "#f0abfc");
+            playTone(659, 0.2, "triangle", 0.11, 1318);
           } else {
             const isGem = item.type === "gem";
             addParticles(item.x, bobY, isGem ? "#6ee7b7" : "#fde047", isGem ? 16 : 10);
@@ -1210,6 +1216,24 @@
         ctx.lineTo(0, 14);
         ctx.lineTo(-9, 6);
         ctx.lineTo(-11, -7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (item.type === "secret") {
+        ctx.fillStyle = "rgba(232, 121, 249, 0.38)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#f0abfc";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+          const outerA = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+          const innerA = outerA + Math.PI / 5;
+          ctx.lineTo(Math.cos(outerA) * 14, Math.sin(outerA) * 14);
+          ctx.lineTo(Math.cos(innerA) * 6, Math.sin(innerA) * 6);
+        }
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
