@@ -178,7 +178,9 @@
     maxSpeed: 290,
     friction: 0.86,
     onGround: true,
-    invuln: 0
+    invuln: 0,
+    speedBoost: 0,
+    shield: 0
   };
 
   // Level 1 platforms & obstacles
@@ -217,9 +219,9 @@
     { x: 735, y: GROUND_Y - 46, w: 50, h: 46 }
   ];
   const LEVEL2_COLLECTIBLES_TEMPLATE = [
-    { x: 235, y: 365, type: "coin", value: 20 },
+    { x: 235, y: 365, type: "speed", value: 30 },
     { x: 410, y: 300, type: "coin", value: 20 },
-    { x: 580, y: 235, type: "gem", value: 50 },
+    { x: 580, y: 235, type: "shield", value: 30 },
     { x: 748, y: 295, type: "coin", value: 20 },
     { x: 855, y: 210, type: "gem", value: 50 },
     { x: 345, y: GROUND_Y - 26, type: "coin", value: 20 },
@@ -336,6 +338,8 @@
     chameleon.vy = 0;
     chameleon.onGround = true;
     chameleon.invuln = 0;
+    chameleon.speedBoost = 0;
+    chameleon.shield = 0;
     const course = getCourse(idx);
     collectibles = course
       ? course.collectibles.map((c, i) => ({ ...c, phase: i * 0.7 }))
@@ -514,13 +518,20 @@
     if (keys["ArrowLeft"] || keys["a"] || keys["A"]) dx -= 1;
     if (keys["ArrowRight"] || keys["d"] || keys["D"]) dx += 1;
 
+    // Power-up timers
+    if (chameleon.speedBoost > 0) chameleon.speedBoost = Math.max(0, chameleon.speedBoost - dt);
+    if (chameleon.shield > 0) chameleon.shield = Math.max(0, chameleon.shield - dt);
+
+    const activeAccel = chameleon.speedBoost > 0 ? chameleon.accel * 1.45 : chameleon.accel;
+    const activeMaxSpeed = chameleon.speedBoost > 0 ? chameleon.maxSpeed * 1.5 : chameleon.maxSpeed;
+
     if (dx !== 0) {
-      chameleon.vx += dx * chameleon.accel * dt;
+      chameleon.vx += dx * activeAccel * dt;
     } else {
       const damp = Math.pow(chameleon.friction, dt * 60);
       chameleon.vx *= damp;
     }
-    chameleon.vx = Math.max(-chameleon.maxSpeed, Math.min(chameleon.maxSpeed, chameleon.vx));
+    chameleon.vx = Math.max(-activeMaxSpeed, Math.min(activeMaxSpeed, chameleon.vx));
 
     // Jump with Space / ArrowUp / W
     if (chameleon.onGround && (keys[" "] || keys["ArrowUp"] || keys["w"] || keys["W"])) {
@@ -589,8 +600,8 @@
     // Invulnerability timer
     if (chameleon.invuln > 0) chameleon.invuln = Math.max(0, chameleon.invuln - dt);
 
-    // Obstacle collision detection
-    if (course && chameleon.invuln <= 0) {
+    // Obstacle collision detection (blocked when shield active)
+    if (course && chameleon.invuln <= 0 && chameleon.shield <= 0) {
       const pTop = chameleon.y - 24;
       const pBot = chameleon.y + 38;
       for (const o of course.obstacles) {
@@ -625,15 +636,27 @@
         const dist = Math.hypot(chameleon.x - item.x, chameleon.y - bobY);
         if (dist < 42) {
           score += item.value;
-          const isGem = item.type === "gem";
-          addParticles(item.x, bobY, isGem ? "#6ee7b7" : "#fde047", isGem ? 16 : 10);
-          addPopup(
-            item.x,
-            bobY - 16,
-            isGem ? `+${item.value} GEM!` : `+${item.value}`,
-            isGem ? "#34d399" : "#facc15"
-          );
-          playTone(isGem ? 740 : 620, 0.12, "sine", 0.08, isGem ? 1120 : 880);
+          if (item.type === "speed") {
+            chameleon.speedBoost = 6;
+            addParticles(item.x, bobY, "#fde047", 18);
+            addPopup(item.x, bobY - 18, "SPEED BOOST!", "#fde047");
+            playTone(540, 0.16, "triangle", 0.09, 1040);
+          } else if (item.type === "shield") {
+            chameleon.shield = 6;
+            addParticles(item.x, bobY, "#38bdf8", 18);
+            addPopup(item.x, bobY - 18, "SHIELD ON!", "#38bdf8");
+            playTone(420, 0.2, "sine", 0.09, 860);
+          } else {
+            const isGem = item.type === "gem";
+            addParticles(item.x, bobY, isGem ? "#6ee7b7" : "#fde047", isGem ? 16 : 10);
+            addPopup(
+              item.x,
+              bobY - 16,
+              isGem ? `+${item.value} GEM!` : `+${item.value}`,
+              isGem ? "#34d399" : "#facc15"
+            );
+            playTone(isGem ? 740 : 620, 0.12, "sine", 0.08, isGem ? 1120 : 880);
+          }
           collectibles.splice(i, 1);
           updateHUD();
         }
@@ -653,7 +676,7 @@
         }
 
         const dist = Math.hypot(chameleon.x - e.x, chameleon.y + 8 - e.y);
-        if (chameleon.invuln <= 0 && dist < e.r + 24) {
+        if (chameleon.invuln <= 0 && chameleon.shield <= 0 && dist < e.r + 24) {
           lives--;
           combo = 1;
           chameleon.invuln = 1.4;
@@ -965,6 +988,42 @@
         ctx.beginPath();
         ctx.arc(-3, -3, 3, 0, Math.PI * 2);
         ctx.fill();
+      } else if (item.type === "speed") {
+        ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(3, -14);
+        ctx.lineTo(-8, 2);
+        ctx.lineTo(0, 2);
+        ctx.lineTo(-3, 14);
+        ctx.lineTo(8, -2);
+        ctx.lineTo(0, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (item.type === "shield") {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.32)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#0ea5e9";
+        ctx.strokeStyle = "#bae6fd";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -13);
+        ctx.lineTo(11, -7);
+        ctx.lineTo(9, 6);
+        ctx.lineTo(0, 14);
+        ctx.lineTo(-9, 6);
+        ctx.lineTo(-11, -7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       } else {
         ctx.fillStyle = "rgba(52, 211, 153, 0.3)";
         ctx.beginPath();
@@ -1127,12 +1186,25 @@
 
     // Subtle color glow aura
     const aura = ctx.createRadialGradient(0, -10, 10, 0, -10, 92);
-    aura.addColorStop(0, c.glow);
+    aura.addColorStop(0, chameleon.speedBoost > 0 ? "rgba(250, 204, 21, 0.72)" : c.glow);
     aura.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
     ctx.arc(0, -10, 92, 0, Math.PI * 2);
     ctx.fill();
+
+    // Temporary shield bubble
+    if (chameleon.shield > 0) {
+      ctx.save();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.fillStyle = "rgba(56, 189, 248, 0.18)";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(6, -6, 62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Curled tail
     ctx.strokeStyle = c.dark;
