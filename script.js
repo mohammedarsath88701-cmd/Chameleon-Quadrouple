@@ -207,6 +207,7 @@
     { x: 700, y: GROUND_Y - 22, minX: 665, maxX: 790, vx: -95, r: 20 }
   ];
   let enemies = [];
+  const LEVEL1_FINISH = { x: 825, y: 218, r: 30 };
   let tongue = { active: false, phase: "out", progress: 0, tx: 0, ty: 0, targetBug: null };
   let bugs = [];
   let particles = [];
@@ -594,6 +595,17 @@
       }
     }
 
+    // Level 1 Finish Point collision — show Level Completed!
+    if (levelIndex === 0) {
+      const fDist = Math.hypot(chameleon.x - LEVEL1_FINISH.x, chameleon.y - LEVEL1_FINISH.y);
+      if (fDist < LEVEL1_FINISH.r + 28) {
+        addParticles(LEVEL1_FINISH.x, LEVEL1_FINISH.y, "#fde047", 28);
+        playTone(587, 0.16, "triangle", 0.1, 880);
+        completeLevel();
+        return;
+      }
+    }
+
     // Spawn bugs
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
@@ -940,6 +952,34 @@
 
       ctx.restore();
     }
+
+    // Level 1 Finish Point (glowing golden portal + flag)
+    const pulse = 1 + Math.sin(time * 4.5) * 0.1;
+    ctx.save();
+    ctx.translate(LEVEL1_FINISH.x, LEVEL1_FINISH.y);
+    ctx.scale(pulse, pulse);
+
+    const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, LEVEL1_FINISH.r + 18);
+    glow.addColorStop(0, "rgba(250, 204, 21, 0.8)");
+    glow.addColorStop(1, "rgba(250, 204, 21, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, LEVEL1_FINISH.r + 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 4;
+    ctx.fillStyle = "rgba(22, 163, 74, 0.72)";
+    ctx.beginPath();
+    ctx.arc(0, 0, LEVEL1_FINISH.r - 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef9c3";
+    ctx.font = "900 11px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("FINISH", 0, 4);
+    ctx.restore();
   }
 
   function drawWindingTube() {
