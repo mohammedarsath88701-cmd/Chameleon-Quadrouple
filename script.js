@@ -13,6 +13,11 @@
   const comboPill = document.getElementById("comboPill");
   const heartsDisplay = document.getElementById("heartsDisplay");
   const muteBtn = document.getElementById("muteBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
 
   const startOverlay = document.getElementById("startOverlay");
   const instructionsOverlay = document.getElementById("instructionsOverlay");
@@ -380,8 +385,23 @@
     startOverlay.classList.remove("active");
     instructionsOverlay.classList.remove("active");
     levelSelectOverlay.classList.remove("active");
+    pauseOverlay.classList.remove("active");
     levelOverlay.classList.remove("active");
     endOverlay.classList.remove("active");
+  }
+
+  function togglePause() {
+    if (mode === "playing") {
+      mode = "paused";
+      stopMusic();
+      pauseOverlay.classList.add("active");
+      pauseBtn.textContent = "▶";
+    } else if (mode === "paused") {
+      mode = "playing";
+      pauseOverlay.classList.remove("active");
+      pauseBtn.textContent = "⏸";
+      startMusic();
+    }
   }
 
   function showMenu() {
@@ -1762,6 +1782,7 @@
     else if (e.key === "2") setActiveColor(1);
     else if (e.key === "3") setActiveColor(2);
     else if (e.key === "4") setActiveColor(3);
+    else if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
   });
 
   window.addEventListener("keyup", (e) => {
@@ -1797,6 +1818,18 @@
   });
   nextLevelBtn.addEventListener("click", () => startLevel(levelIndex + 1));
   restartBtn.addEventListener("click", startNewGame);
+
+  pauseBtn.addEventListener("click", togglePause);
+  resumeBtn.addEventListener("click", togglePause);
+  pauseRestartBtn.addEventListener("click", () => {
+    pauseBtn.textContent = "⏸";
+    startLevelFromMenu(levelIndex);
+  });
+  pauseMenuBtn.addEventListener("click", () => {
+    pauseBtn.textContent = "⏸";
+    stopMusic();
+    showMenu();
+  });
 
   muteBtn.addEventListener("click", () => {
     muted = !muted;
